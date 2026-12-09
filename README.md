@@ -1,5 +1,7 @@
 # lxmone-mcp-server
 
+[![npm version](https://img.shields.io/npm/v/lxmone-mcp-server.svg)](https://www.npmjs.com/package/lxmone-mcp-server)
+
 **MCP Server & Agent Skill (2-in-1) for unified AI video & image generation via [lxmone.xyz](https://lxmone.xyz/) (万有引力 API)** — let Claude Desktop, Cursor, Claude Code, Windsurf, or Cherry Studio generate videos with **Seedance 2.5, Wan 3.0, MiniMax H3, Kling 4.0, Grok Imagine Video** and images with **GPT Image 2, Seedream 5.0 Pro, Nano Banana** in one sentence.
 
 > 🔑 **Get your API Key:** [https://lxmone.xyz/](https://lxmone.xyz/) · 📖 **API Docs:** [https://lxmone.xyz/docs/](https://lxmone.xyz/docs/) · 🧩 **Live Model Plaza:** [https://lxmone.xyz/model-plaza](https://lxmone.xyz/model-plaza)  
@@ -16,7 +18,7 @@
   - `generate_image` — Text-to-image (`/v1/images/generations`) & 1–3 image editing (`/v1/images/edits` multipart) with GPT Image 2 / Seedream 5.0 Pro / Nano Banana.
   - `recommend_video_workflow` — Recommends the best model & parameters for short drama consistency, dialogue/SFX, action motion, or low-cost previewing.
 - **2-in-1 Agent Skill Included**: Ships with [`skills/lxmone-multimodal/SKILL.md`](./skills/lxmone-multimodal/SKILL.md) + a zero-dependency Node 18+ CLI helper so you can install it directly with `npx skills add wyun100/lxmone-mcp-server`.
-- **Zero Build Required via GitHub `npx`**: Pre-built `dist/index.js` is included so `npx -y github:wyun100/lxmone-mcp-server` works out of the box immediately.
+- **Instant `npx` Execution**: Published on npm as [`lxmone-mcp-server`](https://www.npmjs.com/package/lxmone-mcp-server) — run `npx -y lxmone-mcp-server` immediately with zero build required (or `npx -y github:wyun100/lxmone-mcp-server` directly from GitHub).
 
 ---
 
@@ -34,7 +36,7 @@ Add this snippet to your MCP configuration (`claude_desktop_config.json`, `.curs
   "mcpServers": {
     "lxmone": {
       "command": "npx",
-      "args": ["-y", "github:wyun100/lxmone-mcp-server"],
+      "args": ["-y", "lxmone-mcp-server"],
       "env": {
         "LXMONE_API_KEY": "sk-your-key-from-lxmone-xyz"
       }
@@ -43,11 +45,13 @@ Add this snippet to your MCP configuration (`claude_desktop_config.json`, `.curs
 }
 ```
 
+*(You can also run directly from GitHub without npm using `"args": ["-y", "github:wyun100/lxmone-mcp-server"]`.)*
+
 > **Proxy tip (Node 22+/24+):** If your environment accesses `lxmone.xyz` through an HTTP proxy (e.g. `http://127.0.0.1:7897`), add `"NODE_USE_ENV_PROXY": "1"` and `"HTTPS_PROXY": "http://127.0.0.1:7897"` inside `"env"`.
 
 ### 3. Claude Code (CLI)
 ```bash
-claude mcp add lxmone -e LXMONE_API_KEY=sk-your-key-from-lxmone-xyz -- npx -y github:wyun100/lxmone-mcp-server
+claude mcp add lxmone -e LXMONE_API_KEY=sk-your-key-from-lxmone-xyz -- npx -y lxmone-mcp-server
 ```
 
 ### 4. Install as an Agent Skill (Claude Code / Codex / OpenCode / Antigravity)
