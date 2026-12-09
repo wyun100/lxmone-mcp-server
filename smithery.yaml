@@ -1,0 +1,23 @@
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    required:
+      - lxmoneApiKey
+    properties:
+      lxmoneApiKey:
+        type: string
+        description: "Your lxmone.xyz API Key (sk-...). Get one at https://lxmone.xyz/"
+      lxmoneBaseUrl:
+        type: string
+        default: "https://lxmone.xyz/v1"
+        description: "Optional custom API base URL (defaults to https://lxmone.xyz/v1)"
+  commandFunction: |-
+    (config) => ({
+      command: "node",
+      args: ["dist/index.js"],
+      env: {
+        LXMONE_API_KEY: config.lxmoneApiKey,
+        LXMONE_BASE_URL: config.lxmoneBaseUrl || "https://lxmone.xyz/v1"
+      }
+    })

@@ -1,0 +1,733 @@
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import path from "node:path";
+
+export const DEFAULT_BASE_URL = "https://lxmone.xyz/v1";
+const CATALOG_CACHE_TTL_MS = 60_000;
+
+export interface CatalogModel {
+  name: string;
+  purpose: string;
+  family?: string;
+  protocol_id?: string;
+  available?: boolean;
+  description?: string;
+  capabilities?: {
+    resolutions?: string[];
+    min_seconds?: number;
+    max_seconds?: number;
+    fixed_seconds?: number[];
+    aspect_ratios?: string[];
+    reference_images?: boolean;
+    reference_videos?: boolean;
+    reference_audios?: boolean;
+    audio_output?: boolean;
+    param_aliases?: boolean;
+    [key: string]: unknown;
+  };
+}
+
+const NATIVE_ASSETS_MODELS = new Set([
+  "seedance2.5-480",
+  "seedance2.5-480s",
+  "seedance2.5-720",
+  "seedance2.5-720s",
+  "seedance2.5-720c",
+]);
+
+const GROK_VIDEO_MODELS = new Set([
+  "grok-imagine-video-1.5-fast",
+  "grok-imagine-video-1.5-lite",
+  "grok-imagine-video-1.5（按次）",
+]);
+
+const MEGABY_MODELS = new Set(["kling-4.0", "seedance2.5d"]);
+
+const URL_ONLY_SEEDANCE_MODELS = new Set([
+  "sd2.0-fast",
+  "seedance2.0-fast",
+  "seedance2.0-933",
+]);
+
+const URL_ONLY_REFERENCE_MODELS = new Set([
+  "kling-4.0",
+  "kling-video-v4",
+  "wan3-720",
+  "minimax-h3",
+  "seedance2.5-1",
+  "seedance2.5-w",
+  "wan-3.0",
+  "seedance2.5v",
+  "seedance2.5-480p-w",
+  "seedance2.5-720p-w",
+  "seedance2.5-1080p-w",
+  "seedance2.5d",
+  "sd2.0-fast",
+  "seedance2.0-fast",
+  "seedance2.0-933",
+]);
+
+const H3_TIER_MODELS = new Set([
+  "minimax-h3-8s",
+  "minimax-h3-15s",
+  "minimax-h3-20s",
+  "minimax-h3-30s",
+]);
+
+const FALLBACK_MODELS: CatalogModel[] = [
+  {
+    name: "seedance2.5-720s",
+    purpose: "video",
+    family: "seedance",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Seedance 2.5 720p multimodal reference video (base64 & URL assets)",
+    capabilities: { resolutions: ["720p"], min_seconds: 5, max_seconds: 30, audio_output: true, reference_images: true },
+  },
+  {
+    name: "seedance2.5-480s",
+    purpose: "video",
+    family: "seedance",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Seedance 2.5 480p fast preview reference video",
+    capabilities: { resolutions: ["480p"], min_seconds: 5, max_seconds: 30, audio_output: true, reference_images: true },
+  },
+  {
+    name: "wan3.0-video",
+    purpose: "video",
+    family: "wan",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Alibaba Wan 3.0 multimodal video generation",
+    capabilities: { resolutions: ["480p", "720p", "1080p"], min_seconds: 4, max_seconds: 30, reference_images: true },
+  },
+  {
+    name: "minimax-h3-8s",
+    purpose: "video",
+    family: "minimax-h3",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "MiniMax H3 native audio-video (2-8s, first/last frame)",
+    capabilities: { resolutions: ["480p", "720p", "1080p", "2K"], min_seconds: 2, max_seconds: 8, reference_images: true },
+  },
+  {
+    name: "minimax-h3-15s",
+    purpose: "video",
+    family: "minimax-h3",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "MiniMax H3 native audio-video (2-15s, 720p)",
+    capabilities: { resolutions: ["720p"], min_seconds: 2, max_seconds: 15, reference_images: true },
+  },
+  {
+    name: "kling-4.0",
+    purpose: "video",
+    family: "kling",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Kling 4.0 (3-30s, public HTTPS URL references)",
+    capabilities: { resolutions: ["720p", "1080p"], min_seconds: 3, max_seconds: 30, reference_images: true },
+  },
+  {
+    name: "gpt-image-2",
+    purpose: "image",
+    family: "gpt-image",
+    protocol_id: "openai-images",
+    available: true,
+    description: "GPT Image 2 text-to-image & multi-image editing",
+    capabilities: { reference_images: true },
+  },
+  {
+    name: "seedream-5.0-pro",
+    purpose: "image",
+    family: "seedream",
+    protocol_id: "openai-images",
+    available: true,
+    description: "Seedream 5.0 Pro image generation & reference editing",
+    capabilities: { reference_images: true },
+  },
+];
+
+const catalogCache = new Map<string, { ts: number; models: CatalogModel[] }>();
+
+export function normalizeBaseUrl(baseUrl?: string): string {
+  const raw = (baseUrl || process.env.LXMONE_BASE_URL || DEFAULT_BASE_URL).trim().replace(/\/+$/, "");
+  return raw || DEFAULT_BASE_URL;
+}
+
+export function catalogUrlFromBase(baseUrl?: string): string {
+  try {
+    const parsed = new URL(normalizeBaseUrl(baseUrl));
+    return `${parsed.origin}/api/v1/docs/model-catalog`;
+  } catch {
+    return "https://lxmone.xyz/api/v1/docs/model-catalog";
+  }
+}
+
+export function resolveApiKey(explicitKey?: string): string {
+  const key = (explicitKey || process.env.LXMONE_API_KEY || "").trim();
+  if (!key) {
+    throw new Error(
+      "Missing LXMONE_API_KEY. Set the LXMONE_API_KEY environment variable in your MCP client config. " +
+        "Get a key at https://lxmone.xyz/ (请前往万有引力 API https://lxmone.xyz/ 获取 API Key 并配置环境变量 LXMONE_API_KEY)"
+    );
+  }
+  return key;
+}
+
+export async function fetchModelCatalog(baseUrl?: string, forceRefresh = false): Promise<CatalogModel[]> {
+  const url = catalogUrlFromBase(baseUrl);
+  const now = Date.now();
+  const cached = catalogCache.get(url);
+  if (!forceRefresh && cached && now - cached.ts < CATALOG_CACHE_TTL_MS) {
+    return cached.models;
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const resp = await fetch(url, {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (resp.ok) {
+      const body = (await resp.json()) as Record<string, unknown>;
+      const dataObj =
+        body && typeof body.data === "object" && body.data !== null
+          ? (body.data as Record<string, unknown>)
+          : body;
+      const rawModels = Array.isArray(dataObj?.models) ? (dataObj.models as CatalogModel[]) : [];
+      const available = rawModels.filter((m) => m && typeof m.name === "string" && m.available === true);
+      if (available.length > 0) {
+        catalogCache.set(url, { ts: now, models: available });
+        return available;
+      }
+    }
+  } catch {
+    // Fall back to embedded catalog
+  }
+
+  catalogCache.set(url, { ts: now, models: FALLBACK_MODELS });
+  return FALLBACK_MODELS;
+}
+
+export async function findCatalogEntry(modelName: string, baseUrl?: string): Promise<CatalogModel> {
+  const target = modelName.trim().toLowerCase();
+  const models = await fetchModelCatalog(baseUrl);
+  const hit = models.find((m) => m.name.trim().toLowerCase() === target);
+  return hit || { name: modelName, purpose: "video", protocol_id: "async-video-videos", capabilities: {} };
+}
+
+function guessImageMime(filePath: string): string {
+  const ext = path.extname(filePath).toLowerCase();
+  if (ext === ".png") return "image/png";
+  if (ext === ".webp") return "image/webp";
+  if (ext === ".gif") return "image/gif";
+  return "image/jpeg";
+}
+
+function isRemoteUrl(input: string): boolean {
+  return /^https?:\/\//i.test(input.trim());
+}
+
+function isDataUrl(input: string): boolean {
+  return /^data:/i.test(input.trim());
+}
+
+async function resolveImageInput(input: string): Promise<{ kind: "url" | "b64"; value: string; mime: string }> {
+  const trimmed = input.trim();
+  if (isRemoteUrl(trimmed)) {
+    return { kind: "url", value: trimmed, mime: "image/jpeg" };
+  }
+  if (isDataUrl(trimmed)) {
+    const match = trimmed.match(/^data:([^;]+);base64,(.+)$/i);
+    if (match) {
+      return { kind: "b64", value: match[2], mime: match[1] };
+    }
+  }
+  const buf = await readFile(trimmed);
+  return { kind: "b64", value: buf.toString("base64"), mime: guessImageMime(trimmed) };
+}
+
+function aspectToGrokSize(aspectRatio: string): string {
+  const map: Record<string, string> = {
+    "16:9": "1280x720",
+    "9:16": "720x1280",
+    "1:1": "720x720",
+    "4:3": "960x720",
+    "3:4": "720x960",
+  };
+  return map[aspectRatio] || "1280x720";
+}
+
+function ensureSeedancePromptTags(prompt: string, imageCount: number, videoCount: number, audioCount: number): string {
+  const text = (prompt || "").trim();
+  const missing: string[] = [];
+  for (let i = 1; i <= imageCount; i++) {
+    if (!new RegExp(`@(image|图)\\s*${i}(?!\\d)`, "i").test(text)) {
+      missing.push(`@image${i}`);
+    }
+  }
+  for (let i = 1; i <= videoCount; i++) {
+    if (!new RegExp(`@(video|视频)\\s*${i}(?!\\d)`, "i").test(text)) {
+      missing.push(`@video${i}`);
+    }
+  }
+  for (let i = 1; i <= audioCount; i++) {
+    if (!new RegExp(`@(audio|音频)\\s*${i}(?!\\d)`, "i").test(text)) {
+      missing.push(`@audio${i}`);
+    }
+  }
+  if (missing.length === 0) return text;
+  const prefix = `以 ${missing.join("、")} 为参考，`;
+  return text ? `${prefix}${text}` : `${prefix}保持主体外观一致并自然运动`;
+}
+
+export interface VideoGenerateOptions {
+  model: string;
+  prompt: string;
+  duration?: number;
+  aspectRatio?: string;
+  resolution?: string;
+  referenceImages?: string[];
+  referenceVideos?: string[];
+  referenceAudios?: string[];
+  lastFrameImage?: string;
+  wait?: boolean;
+  pollIntervalSec?: number;
+  maxWaitSec?: number;
+  saveToPath?: string;
+  baseUrl?: string;
+  apiKey?: string;
+}
+
+export async function buildVideoRequest(opts: VideoGenerateOptions): Promise<{ endpoint: string; payload: Record<string, unknown> }> {
+  const name = opts.model.trim();
+  const lower = name.toLowerCase();
+  const entry = await findCatalogEntry(name, opts.baseUrl);
+  const protocolId = entry.protocol_id || "async-video-videos";
+  const caps = entry.capabilities || {};
+
+  const duration = Math.max(2, Math.min(30, Math.round(opts.duration ?? 8)));
+  const aspectRatio = opts.aspectRatio || "16:9";
+  const resolution = opts.resolution || "720p";
+
+  const resolvedImages = await Promise.all((opts.referenceImages || []).filter(Boolean).map(resolveImageInput));
+  const imgB64 = resolvedImages.filter((x) => x.kind === "b64");
+  const imgUrls = resolvedImages.filter((x) => x.kind === "url").map((x) => x.value);
+  const vidUrls = (opts.referenceVideos || []).filter(Boolean);
+  const audUrls = (opts.referenceAudios || []).filter(Boolean);
+
+  // 1. Seedance 2.5 Native Assets
+  if (NATIVE_ASSETS_MODELS.has(lower)) {
+    const assets: Array<Record<string, string>> = [];
+    for (const item of imgB64) {
+      assets.push({ category: "image", data_base64: item.value });
+    }
+    for (const u of imgUrls) {
+      assets.push({ category: "image", url: u });
+    }
+    for (const u of vidUrls) {
+      assets.push({ category: "video", url: u });
+    }
+    for (const u of audUrls) {
+      assets.push({ category: "audio", url: u });
+    }
+    if (imgB64.length + imgUrls.length + vidUrls.length === 0) {
+      throw new Error(
+        `Model '${name}' requires at least 1 reference image or video. Pass reference_images (local path or HTTPS URL) or switch to 'wan3.0-video' / 'minimax-h3-8s' for pure text-to-video.`
+      );
+    }
+    const finalPrompt = ensureSeedancePromptTags(
+      opts.prompt,
+      imgB64.length + imgUrls.length,
+      vidUrls.length,
+      audUrls.length
+    );
+    return {
+      endpoint: "/videos",
+      payload: {
+        model: name,
+        prompt: finalPrompt,
+        duration,
+        size: aspectRatio,
+        assets,
+      },
+    };
+  }
+
+  // 2. Grok Video (Protocol B)
+  if (GROK_VIDEO_MODELS.has(lower)) {
+    if (imgB64.length > 0 && imgUrls.length === 0) {
+      throw new Error(`Model '${name}' requires public HTTPS reference image URLs (no local files/base64).`);
+    }
+    const payload: Record<string, unknown> = {
+      model: name,
+      prompt: opts.prompt,
+      seconds: Math.max(4, Math.min(15, duration)),
+      size: aspectToGrokSize(aspectRatio),
+      aspect_ratio: aspectRatio,
+    };
+    if (imgUrls.length > 0) {
+      const role = lower === "grok-imagine-video-1.5-lite" ? "first_frame" : "reference_image";
+      payload.reference_images = imgUrls.slice(0, 7).map((url) => ({ url, role }));
+    }
+    return { endpoint: "/videos/generations", payload };
+  }
+
+  // 3. MegaBy URL-only (kling-4.0, seedance2.5d)
+  if (MEGABY_MODELS.has(lower)) {
+    if (imgB64.length > 0 && imgUrls.length === 0) {
+      throw new Error(`Model '${name}' only accepts public HTTPS URLs (no local files/base64).`);
+    }
+    const payload: Record<string, unknown> = {
+      model: name,
+      prompt: opts.prompt,
+      duration,
+      resolution,
+      ratio: aspectRatio,
+    };
+    if (imgUrls.length > 0) payload.referenceImages = imgUrls;
+    if (vidUrls.length > 0) payload.referenceVideos = vidUrls;
+    if (audUrls.length > 0) payload.referenceAudios = audUrls;
+    return { endpoint: "/videos", payload };
+  }
+
+  // 4. URL-only wan3-720 & Seedance 2.0 routes
+  if (lower === "wan3-720" || URL_ONLY_SEEDANCE_MODELS.has(lower)) {
+    if (imgB64.length > 0 && imgUrls.length === 0) {
+      throw new Error(`Model '${name}' only accepts public HTTPS URLs (no local files/base64).`);
+    }
+    const isWan = lower === "wan3-720";
+    const payload: Record<string, unknown> = {
+      model: name,
+      prompt: opts.prompt,
+      seconds: isWan ? Math.max(15, duration) : duration,
+    };
+    if (isWan) {
+      payload.aspect_ratio = aspectRatio;
+    } else {
+      payload.ratio = aspectRatio;
+      if (lower !== "seedance2.0-933") payload.resolution = "720p";
+    }
+    if (imgUrls.length > 0) payload[isWan ? "reference_image_urls" : "image_urls"] = imgUrls;
+    if (vidUrls.length > 0) payload[isWan ? "reference_video_urls" : "video_urls"] = vidUrls;
+    if (audUrls.length > 0) payload[isWan ? "reference_audio_urls" : "audio_urls"] = audUrls;
+    return { endpoint: "/videos", payload };
+  }
+
+  if (URL_ONLY_REFERENCE_MODELS.has(lower) && imgB64.length > 0 && imgUrls.length === 0) {
+    throw new Error(
+      `Model '${name}' only accepts public HTTPS URLs. Pass HTTPS URLs or use 'seedance2.5-720s' / 'wan3.0-video' / 'minimax-h3-8s' for local files.`
+    );
+  }
+
+  // 5. General Protocol A/B
+  const endpoint = protocolId === "async-video-generations" ? "/videos/generations" : "/videos";
+  const useSeconds = H3_TIER_MODELS.has(lower) || ["seedance2.5h", "seedance2.5v", "seedance2.5n", "omni-flash-720p"].includes(lower);
+  const durationKey = useSeconds ? "seconds" : protocolId === "async-video-generations" ? "duration_seconds" : "duration";
+
+  const payload: Record<string, unknown> = {
+    model: name,
+    prompt: opts.prompt,
+    [durationKey]: duration,
+    aspect_ratio: aspectRatio,
+    resolution,
+  };
+
+  const allImages = [
+    ...imgB64.map((item) => `data:${item.mime};base64,${item.value}`),
+    ...imgUrls,
+  ];
+
+  if (lower === "minimax-h3-8s" && opts.lastFrameImage && allImages.length > 0) {
+    const lf = await resolveImageInput(opts.lastFrameImage);
+    payload.first_frame = allImages[0];
+    payload.last_frame = lf.kind === "url" ? lf.value : `data:${lf.mime};base64,${lf.value}`;
+  } else if (allImages.length > 0) {
+    payload.reference_images = allImages;
+  }
+
+  if (vidUrls.length > 0) payload.reference_videos = vidUrls;
+  if (audUrls.length > 0) payload.reference_audios = audUrls;
+  if (caps.audio_output === true) payload.generate_audio = true;
+
+  return { endpoint, payload };
+}
+
+export function extractTaskId(body: Record<string, unknown>): string {
+  for (const key of ["id", "task_id", "request_id"]) {
+    const val = body[key];
+    if (typeof val === "string" && val.trim()) return val.trim();
+  }
+  const data = body.data as Record<string, unknown> | undefined;
+  if (data && typeof data === "object") {
+    for (const key of ["id", "task_id", "request_id"]) {
+      const val = data[key];
+      if (typeof val === "string" && val.trim()) return val.trim();
+    }
+  }
+  throw new Error(`No task_id returned in response: ${JSON.stringify(body).slice(0, 400)}`);
+}
+
+export function extractVideoUrl(taskData: Record<string, unknown>): string {
+  const meta = (taskData.metadata as Record<string, unknown> | undefined) || {};
+  for (const candidate of [meta.direct_url, taskData.video_url, taskData.url]) {
+    if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
+  }
+  return "";
+}
+
+export async function queryVideoTask(taskId: string, baseUrl?: string, apiKey?: string): Promise<Record<string, unknown>> {
+  const base = normalizeBaseUrl(baseUrl);
+  const key = resolveApiKey(apiKey);
+  const resp = await fetch(`${base}/videos/${encodeURIComponent(taskId)}`, {
+    headers: { Authorization: `Bearer ${key}` },
+  });
+  if (!resp.ok) {
+    const text = await resp.text();
+    throw new Error(`Query video task ${taskId} failed (HTTP ${resp.status}): ${text.slice(0, 400)}`);
+  }
+  return (await resp.json()) as Record<string, unknown>;
+}
+
+export async function downloadVideoToFile(
+  taskId: string,
+  outputPath: string,
+  directUrl: string,
+  baseUrl?: string,
+  apiKey?: string
+): Promise<string> {
+  const base = normalizeBaseUrl(baseUrl);
+  const key = resolveApiKey(apiKey);
+  let buf: Buffer | null = null;
+
+  if (directUrl && /^https?:\/\//i.test(directUrl) && !directUrl.endsWith("/content")) {
+    try {
+      const r = await fetch(directUrl);
+      if (r.ok) {
+        const ab = await r.arrayBuffer();
+        if (ab.byteLength > 1024) buf = Buffer.from(ab);
+      }
+    } catch {
+      // Fall back to authenticated /content
+    }
+  }
+
+  if (!buf) {
+    const resp = await fetch(`${base}/videos/${encodeURIComponent(taskId)}/content`, {
+      headers: { Authorization: `Bearer ${key}` },
+    });
+    if (!resp.ok) {
+      throw new Error(`Download video ${taskId} failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 400)}`);
+    }
+    buf = Buffer.from(await resp.arrayBuffer());
+  }
+
+  const resolved = path.resolve(outputPath);
+  await mkdir(path.dirname(resolved), { recursive: true });
+  await writeFile(resolved, buf);
+  return resolved;
+}
+
+export async function submitVideoTask(opts: VideoGenerateOptions): Promise<Record<string, unknown>> {
+  const base = normalizeBaseUrl(opts.baseUrl);
+  const key = resolveApiKey(opts.apiKey);
+  const { endpoint, payload } = await buildVideoRequest(opts);
+
+  const resp = await fetch(`${base}${endpoint}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!resp.ok) {
+    throw new Error(`Video submission failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 500)}`);
+  }
+
+  const created = (await resp.json()) as Record<string, unknown>;
+  const taskId = extractTaskId(created);
+
+  if (!opts.wait) {
+    return {
+      task_id: taskId,
+      status: created.status || "queued",
+      model: opts.model,
+      endpoint: `${base}${endpoint}`,
+      note: "Task submitted. Call get_video_task with this task_id to check progress and retrieve the video URL. Do NOT re-submit blindly.",
+    };
+  }
+
+  const pollIntervalMs = Math.max(3, opts.pollIntervalSec ?? 10) * 1000;
+  const deadline = Date.now() + Math.max(30, opts.maxWaitSec ?? 900) * 1000;
+
+  while (true) {
+    if (Date.now() > deadline) {
+      return {
+        task_id: taskId,
+        status: "timeout",
+        note: "Polling timed out before completion. Save task_id and call get_video_task later instead of re-submitting.",
+      };
+    }
+
+    const pollResp = await fetch(`${base}/videos/${encodeURIComponent(taskId)}`, {
+      headers: { Authorization: `Bearer ${key}` },
+    });
+    if (pollResp.status === 429) {
+      const retryAfter = Number(pollResp.headers.get("Retry-After") || "15");
+      await new Promise((r) => setTimeout(r, Math.max(5, retryAfter) * 1000));
+      continue;
+    }
+    if (pollResp.status === 409) {
+      await new Promise((r) => setTimeout(r, pollIntervalMs));
+      continue;
+    }
+    if (!pollResp.ok) {
+      throw new Error(`Poll video task ${taskId} failed (HTTP ${pollResp.status}): ${(await pollResp.text()).slice(0, 400)}`);
+    }
+
+    const taskData = (await pollResp.json()) as Record<string, unknown>;
+    const status = String(taskData.status || "").toLowerCase();
+    if (status === "completed" || status === "succeeded") {
+      const videoUrl = extractVideoUrl(taskData) || `${base}/videos/${taskId}/content`;
+      let savedPath: string | undefined;
+      if (opts.saveToPath) {
+        savedPath = await downloadVideoToFile(taskId, opts.saveToPath, videoUrl, base, key);
+      }
+      return {
+        task_id: taskId,
+        status: "completed",
+        video_url: videoUrl,
+        saved_path: savedPath,
+        raw: taskData,
+      };
+    }
+    if (status === "failed" || status === "unverified") {
+      return {
+        task_id: taskId,
+        status,
+        raw: taskData,
+      };
+    }
+
+    await new Promise((r) => setTimeout(r, pollIntervalMs));
+  }
+}
+
+export interface ImageGenerateOptions {
+  model: string;
+  prompt: string;
+  size?: string;
+  sourceImages?: string[];
+  saveToPath?: string;
+  baseUrl?: string;
+  apiKey?: string;
+}
+
+export async function generateOrEditImage(opts: ImageGenerateOptions): Promise<Record<string, unknown>> {
+  const base = normalizeBaseUrl(opts.baseUrl);
+  const key = resolveApiKey(opts.apiKey);
+  const sources = (opts.sourceImages || []).filter(Boolean).slice(0, 3);
+  const size = opts.size || "1024x1024";
+
+  let resp: Response;
+  if (sources.length === 0) {
+    resp = await fetch(`${base}/images/generations`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: opts.model,
+        prompt: opts.prompt,
+        size,
+        n: 1,
+        response_format: "url",
+      }),
+    });
+  } else {
+    const allRemote = sources.every(isRemoteUrl);
+    if (allRemote && opts.model.trim().toLowerCase() !== "gpt-image-2a") {
+      resp = await fetch(`${base}/images/edits`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: opts.model,
+          prompt: opts.prompt,
+          size,
+          n: 1,
+          images: sources,
+        }),
+      });
+    } else {
+      const form = new FormData();
+      form.append("model", opts.model);
+      form.append("prompt", opts.prompt);
+      form.append("size", size);
+      form.append("n", "1");
+      const fieldName = opts.model.trim().toLowerCase() === "gpt-image-2a" && sources.length === 1 ? "image" : "image[]";
+      for (let i = 0; i < sources.length; i++) {
+        const src = sources[i];
+        let bytes: Uint8Array;
+        let mime = "image/png";
+        if (isRemoteUrl(src)) {
+          const dl = await fetch(src);
+          if (!dl.ok) throw new Error(`Failed to fetch source image URL: ${src}`);
+          bytes = new Uint8Array(await dl.arrayBuffer());
+          mime = dl.headers.get("content-type") || "image/png";
+        } else {
+          const buf = await readFile(src);
+          bytes = new Uint8Array(buf);
+          mime = guessImageMime(src);
+        }
+        form.append(fieldName, new Blob([bytes], { type: mime }), `source_${i + 1}.png`);
+      }
+      resp = await fetch(`${base}/images/edits`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}` },
+        body: form,
+      });
+    }
+  }
+
+  if (!resp.ok) {
+    throw new Error(`Image request failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 500)}`);
+  }
+
+  const body = (await resp.json()) as { data?: Array<{ url?: string; b64_json?: string }> };
+  const first = body.data?.[0];
+  if (!first) {
+    throw new Error(`Unexpected image response: ${JSON.stringify(body).slice(0, 400)}`);
+  }
+
+  let savedPath: string | undefined;
+  if (opts.saveToPath) {
+    const resolved = path.resolve(opts.saveToPath);
+    await mkdir(path.dirname(resolved), { recursive: true });
+    if (first.b64_json) {
+      await writeFile(resolved, Buffer.from(first.b64_json, "base64"));
+      savedPath = resolved;
+    } else if (first.url) {
+      const dl = await fetch(first.url);
+      if (dl.ok) {
+        await writeFile(resolved, Buffer.from(await dl.arrayBuffer()));
+        savedPath = resolved;
+      }
+    }
+  }
+
+  return {
+    model: opts.model,
+    size,
+    image_url: first.url || "",
+    has_base64: Boolean(first.b64_json),
+    saved_path: savedPath,
+  };
+}

@@ -1,0 +1,839 @@
+#!/usr/bin/env node
+
+// src/index.ts
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { z } from "zod";
+
+// src/client.ts
+import { readFile, writeFile, mkdir } from "fs/promises";
+import path from "path";
+var DEFAULT_BASE_URL = "https://lxmone.xyz/v1";
+var CATALOG_CACHE_TTL_MS = 6e4;
+var NATIVE_ASSETS_MODELS = /* @__PURE__ */ new Set([
+  "seedance2.5-480",
+  "seedance2.5-480s",
+  "seedance2.5-720",
+  "seedance2.5-720s",
+  "seedance2.5-720c"
+]);
+var GROK_VIDEO_MODELS = /* @__PURE__ */ new Set([
+  "grok-imagine-video-1.5-fast",
+  "grok-imagine-video-1.5-lite",
+  "grok-imagine-video-1.5\uFF08\u6309\u6B21\uFF09"
+]);
+var MEGABY_MODELS = /* @__PURE__ */ new Set(["kling-4.0", "seedance2.5d"]);
+var URL_ONLY_SEEDANCE_MODELS = /* @__PURE__ */ new Set([
+  "sd2.0-fast",
+  "seedance2.0-fast",
+  "seedance2.0-933"
+]);
+var URL_ONLY_REFERENCE_MODELS = /* @__PURE__ */ new Set([
+  "kling-4.0",
+  "kling-video-v4",
+  "wan3-720",
+  "minimax-h3",
+  "seedance2.5-1",
+  "seedance2.5-w",
+  "wan-3.0",
+  "seedance2.5v",
+  "seedance2.5-480p-w",
+  "seedance2.5-720p-w",
+  "seedance2.5-1080p-w",
+  "seedance2.5d",
+  "sd2.0-fast",
+  "seedance2.0-fast",
+  "seedance2.0-933"
+]);
+var H3_TIER_MODELS = /* @__PURE__ */ new Set([
+  "minimax-h3-8s",
+  "minimax-h3-15s",
+  "minimax-h3-20s",
+  "minimax-h3-30s"
+]);
+var FALLBACK_MODELS = [
+  {
+    name: "seedance2.5-720s",
+    purpose: "video",
+    family: "seedance",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Seedance 2.5 720p multimodal reference video (base64 & URL assets)",
+    capabilities: { resolutions: ["720p"], min_seconds: 5, max_seconds: 30, audio_output: true, reference_images: true }
+  },
+  {
+    name: "seedance2.5-480s",
+    purpose: "video",
+    family: "seedance",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Seedance 2.5 480p fast preview reference video",
+    capabilities: { resolutions: ["480p"], min_seconds: 5, max_seconds: 30, audio_output: true, reference_images: true }
+  },
+  {
+    name: "wan3.0-video",
+    purpose: "video",
+    family: "wan",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Alibaba Wan 3.0 multimodal video generation",
+    capabilities: { resolutions: ["480p", "720p", "1080p"], min_seconds: 4, max_seconds: 30, reference_images: true }
+  },
+  {
+    name: "minimax-h3-8s",
+    purpose: "video",
+    family: "minimax-h3",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "MiniMax H3 native audio-video (2-8s, first/last frame)",
+    capabilities: { resolutions: ["480p", "720p", "1080p", "2K"], min_seconds: 2, max_seconds: 8, reference_images: true }
+  },
+  {
+    name: "minimax-h3-15s",
+    purpose: "video",
+    family: "minimax-h3",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "MiniMax H3 native audio-video (2-15s, 720p)",
+    capabilities: { resolutions: ["720p"], min_seconds: 2, max_seconds: 15, reference_images: true }
+  },
+  {
+    name: "kling-4.0",
+    purpose: "video",
+    family: "kling",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Kling 4.0 (3-30s, public HTTPS URL references)",
+    capabilities: { resolutions: ["720p", "1080p"], min_seconds: 3, max_seconds: 30, reference_images: true }
+  },
+  {
+    name: "gpt-image-2",
+    purpose: "image",
+    family: "gpt-image",
+    protocol_id: "openai-images",
+    available: true,
+    description: "GPT Image 2 text-to-image & multi-image editing",
+    capabilities: { reference_images: true }
+  },
+  {
+    name: "seedream-5.0-pro",
+    purpose: "image",
+    family: "seedream",
+    protocol_id: "openai-images",
+    available: true,
+    description: "Seedream 5.0 Pro image generation & reference editing",
+    capabilities: { reference_images: true }
+  }
+];
+var catalogCache = /* @__PURE__ */ new Map();
+function normalizeBaseUrl(baseUrl) {
+  const raw = (baseUrl || process.env.LXMONE_BASE_URL || DEFAULT_BASE_URL).trim().replace(/\/+$/, "");
+  return raw || DEFAULT_BASE_URL;
+}
+function catalogUrlFromBase(baseUrl) {
+  try {
+    const parsed = new URL(normalizeBaseUrl(baseUrl));
+    return `${parsed.origin}/api/v1/docs/model-catalog`;
+  } catch {
+    return "https://lxmone.xyz/api/v1/docs/model-catalog";
+  }
+}
+function resolveApiKey(explicitKey) {
+  const key = (explicitKey || process.env.LXMONE_API_KEY || "").trim();
+  if (!key) {
+    throw new Error(
+      "Missing LXMONE_API_KEY. Set the LXMONE_API_KEY environment variable in your MCP client config. Get a key at https://lxmone.xyz/ (\u8BF7\u524D\u5F80\u4E07\u6709\u5F15\u529B API https://lxmone.xyz/ \u83B7\u53D6 API Key \u5E76\u914D\u7F6E\u73AF\u5883\u53D8\u91CF LXMONE_API_KEY)"
+    );
+  }
+  return key;
+}
+async function fetchModelCatalog(baseUrl, forceRefresh = false) {
+  const url = catalogUrlFromBase(baseUrl);
+  const now = Date.now();
+  const cached = catalogCache.get(url);
+  if (!forceRefresh && cached && now - cached.ts < CATALOG_CACHE_TTL_MS) {
+    return cached.models;
+  }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8e3);
+    const resp = await fetch(url, {
+      headers: { Accept: "application/json" },
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    if (resp.ok) {
+      const body = await resp.json();
+      const dataObj = body && typeof body.data === "object" && body.data !== null ? body.data : body;
+      const rawModels = Array.isArray(dataObj?.models) ? dataObj.models : [];
+      const available = rawModels.filter((m) => m && typeof m.name === "string" && m.available === true);
+      if (available.length > 0) {
+        catalogCache.set(url, { ts: now, models: available });
+        return available;
+      }
+    }
+  } catch {
+  }
+  catalogCache.set(url, { ts: now, models: FALLBACK_MODELS });
+  return FALLBACK_MODELS;
+}
+async function findCatalogEntry(modelName, baseUrl) {
+  const target = modelName.trim().toLowerCase();
+  const models = await fetchModelCatalog(baseUrl);
+  const hit = models.find((m) => m.name.trim().toLowerCase() === target);
+  return hit || { name: modelName, purpose: "video", protocol_id: "async-video-videos", capabilities: {} };
+}
+function guessImageMime(filePath) {
+  const ext = path.extname(filePath).toLowerCase();
+  if (ext === ".png") return "image/png";
+  if (ext === ".webp") return "image/webp";
+  if (ext === ".gif") return "image/gif";
+  return "image/jpeg";
+}
+function isRemoteUrl(input) {
+  return /^https?:\/\//i.test(input.trim());
+}
+function isDataUrl(input) {
+  return /^data:/i.test(input.trim());
+}
+async function resolveImageInput(input) {
+  const trimmed = input.trim();
+  if (isRemoteUrl(trimmed)) {
+    return { kind: "url", value: trimmed, mime: "image/jpeg" };
+  }
+  if (isDataUrl(trimmed)) {
+    const match = trimmed.match(/^data:([^;]+);base64,(.+)$/i);
+    if (match) {
+      return { kind: "b64", value: match[2], mime: match[1] };
+    }
+  }
+  const buf = await readFile(trimmed);
+  return { kind: "b64", value: buf.toString("base64"), mime: guessImageMime(trimmed) };
+}
+function aspectToGrokSize(aspectRatio) {
+  const map = {
+    "16:9": "1280x720",
+    "9:16": "720x1280",
+    "1:1": "720x720",
+    "4:3": "960x720",
+    "3:4": "720x960"
+  };
+  return map[aspectRatio] || "1280x720";
+}
+function ensureSeedancePromptTags(prompt, imageCount, videoCount, audioCount) {
+  const text = (prompt || "").trim();
+  const missing = [];
+  for (let i = 1; i <= imageCount; i++) {
+    if (!new RegExp(`@(image|\u56FE)\\s*${i}(?!\\d)`, "i").test(text)) {
+      missing.push(`@image${i}`);
+    }
+  }
+  for (let i = 1; i <= videoCount; i++) {
+    if (!new RegExp(`@(video|\u89C6\u9891)\\s*${i}(?!\\d)`, "i").test(text)) {
+      missing.push(`@video${i}`);
+    }
+  }
+  for (let i = 1; i <= audioCount; i++) {
+    if (!new RegExp(`@(audio|\u97F3\u9891)\\s*${i}(?!\\d)`, "i").test(text)) {
+      missing.push(`@audio${i}`);
+    }
+  }
+  if (missing.length === 0) return text;
+  const prefix = `\u4EE5 ${missing.join("\u3001")} \u4E3A\u53C2\u8003\uFF0C`;
+  return text ? `${prefix}${text}` : `${prefix}\u4FDD\u6301\u4E3B\u4F53\u5916\u89C2\u4E00\u81F4\u5E76\u81EA\u7136\u8FD0\u52A8`;
+}
+async function buildVideoRequest(opts) {
+  const name = opts.model.trim();
+  const lower = name.toLowerCase();
+  const entry = await findCatalogEntry(name, opts.baseUrl);
+  const protocolId = entry.protocol_id || "async-video-videos";
+  const caps = entry.capabilities || {};
+  const duration = Math.max(2, Math.min(30, Math.round(opts.duration ?? 8)));
+  const aspectRatio = opts.aspectRatio || "16:9";
+  const resolution = opts.resolution || "720p";
+  const resolvedImages = await Promise.all((opts.referenceImages || []).filter(Boolean).map(resolveImageInput));
+  const imgB64 = resolvedImages.filter((x) => x.kind === "b64");
+  const imgUrls = resolvedImages.filter((x) => x.kind === "url").map((x) => x.value);
+  const vidUrls = (opts.referenceVideos || []).filter(Boolean);
+  const audUrls = (opts.referenceAudios || []).filter(Boolean);
+  if (NATIVE_ASSETS_MODELS.has(lower)) {
+    const assets = [];
+    for (const item of imgB64) {
+      assets.push({ category: "image", data_base64: item.value });
+    }
+    for (const u of imgUrls) {
+      assets.push({ category: "image", url: u });
+    }
+    for (const u of vidUrls) {
+      assets.push({ category: "video", url: u });
+    }
+    for (const u of audUrls) {
+      assets.push({ category: "audio", url: u });
+    }
+    if (imgB64.length + imgUrls.length + vidUrls.length === 0) {
+      throw new Error(
+        `Model '${name}' requires at least 1 reference image or video. Pass reference_images (local path or HTTPS URL) or switch to 'wan3.0-video' / 'minimax-h3-8s' for pure text-to-video.`
+      );
+    }
+    const finalPrompt = ensureSeedancePromptTags(
+      opts.prompt,
+      imgB64.length + imgUrls.length,
+      vidUrls.length,
+      audUrls.length
+    );
+    return {
+      endpoint: "/videos",
+      payload: {
+        model: name,
+        prompt: finalPrompt,
+        duration,
+        size: aspectRatio,
+        assets
+      }
+    };
+  }
+  if (GROK_VIDEO_MODELS.has(lower)) {
+    if (imgB64.length > 0 && imgUrls.length === 0) {
+      throw new Error(`Model '${name}' requires public HTTPS reference image URLs (no local files/base64).`);
+    }
+    const payload2 = {
+      model: name,
+      prompt: opts.prompt,
+      seconds: Math.max(4, Math.min(15, duration)),
+      size: aspectToGrokSize(aspectRatio),
+      aspect_ratio: aspectRatio
+    };
+    if (imgUrls.length > 0) {
+      const role = lower === "grok-imagine-video-1.5-lite" ? "first_frame" : "reference_image";
+      payload2.reference_images = imgUrls.slice(0, 7).map((url) => ({ url, role }));
+    }
+    return { endpoint: "/videos/generations", payload: payload2 };
+  }
+  if (MEGABY_MODELS.has(lower)) {
+    if (imgB64.length > 0 && imgUrls.length === 0) {
+      throw new Error(`Model '${name}' only accepts public HTTPS URLs (no local files/base64).`);
+    }
+    const payload2 = {
+      model: name,
+      prompt: opts.prompt,
+      duration,
+      resolution,
+      ratio: aspectRatio
+    };
+    if (imgUrls.length > 0) payload2.referenceImages = imgUrls;
+    if (vidUrls.length > 0) payload2.referenceVideos = vidUrls;
+    if (audUrls.length > 0) payload2.referenceAudios = audUrls;
+    return { endpoint: "/videos", payload: payload2 };
+  }
+  if (lower === "wan3-720" || URL_ONLY_SEEDANCE_MODELS.has(lower)) {
+    if (imgB64.length > 0 && imgUrls.length === 0) {
+      throw new Error(`Model '${name}' only accepts public HTTPS URLs (no local files/base64).`);
+    }
+    const isWan = lower === "wan3-720";
+    const payload2 = {
+      model: name,
+      prompt: opts.prompt,
+      seconds: isWan ? Math.max(15, duration) : duration
+    };
+    if (isWan) {
+      payload2.aspect_ratio = aspectRatio;
+    } else {
+      payload2.ratio = aspectRatio;
+      if (lower !== "seedance2.0-933") payload2.resolution = "720p";
+    }
+    if (imgUrls.length > 0) payload2[isWan ? "reference_image_urls" : "image_urls"] = imgUrls;
+    if (vidUrls.length > 0) payload2[isWan ? "reference_video_urls" : "video_urls"] = vidUrls;
+    if (audUrls.length > 0) payload2[isWan ? "reference_audio_urls" : "audio_urls"] = audUrls;
+    return { endpoint: "/videos", payload: payload2 };
+  }
+  if (URL_ONLY_REFERENCE_MODELS.has(lower) && imgB64.length > 0 && imgUrls.length === 0) {
+    throw new Error(
+      `Model '${name}' only accepts public HTTPS URLs. Pass HTTPS URLs or use 'seedance2.5-720s' / 'wan3.0-video' / 'minimax-h3-8s' for local files.`
+    );
+  }
+  const endpoint = protocolId === "async-video-generations" ? "/videos/generations" : "/videos";
+  const useSeconds = H3_TIER_MODELS.has(lower) || ["seedance2.5h", "seedance2.5v", "seedance2.5n", "omni-flash-720p"].includes(lower);
+  const durationKey = useSeconds ? "seconds" : protocolId === "async-video-generations" ? "duration_seconds" : "duration";
+  const payload = {
+    model: name,
+    prompt: opts.prompt,
+    [durationKey]: duration,
+    aspect_ratio: aspectRatio,
+    resolution
+  };
+  const allImages = [
+    ...imgB64.map((item) => `data:${item.mime};base64,${item.value}`),
+    ...imgUrls
+  ];
+  if (lower === "minimax-h3-8s" && opts.lastFrameImage && allImages.length > 0) {
+    const lf = await resolveImageInput(opts.lastFrameImage);
+    payload.first_frame = allImages[0];
+    payload.last_frame = lf.kind === "url" ? lf.value : `data:${lf.mime};base64,${lf.value}`;
+  } else if (allImages.length > 0) {
+    payload.reference_images = allImages;
+  }
+  if (vidUrls.length > 0) payload.reference_videos = vidUrls;
+  if (audUrls.length > 0) payload.reference_audios = audUrls;
+  if (caps.audio_output === true) payload.generate_audio = true;
+  return { endpoint, payload };
+}
+function extractTaskId(body) {
+  for (const key of ["id", "task_id", "request_id"]) {
+    const val = body[key];
+    if (typeof val === "string" && val.trim()) return val.trim();
+  }
+  const data = body.data;
+  if (data && typeof data === "object") {
+    for (const key of ["id", "task_id", "request_id"]) {
+      const val = data[key];
+      if (typeof val === "string" && val.trim()) return val.trim();
+    }
+  }
+  throw new Error(`No task_id returned in response: ${JSON.stringify(body).slice(0, 400)}`);
+}
+function extractVideoUrl(taskData) {
+  const meta = taskData.metadata || {};
+  for (const candidate of [meta.direct_url, taskData.video_url, taskData.url]) {
+    if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
+  }
+  return "";
+}
+async function queryVideoTask(taskId, baseUrl, apiKey) {
+  const base = normalizeBaseUrl(baseUrl);
+  const key = resolveApiKey(apiKey);
+  const resp = await fetch(`${base}/videos/${encodeURIComponent(taskId)}`, {
+    headers: { Authorization: `Bearer ${key}` }
+  });
+  if (!resp.ok) {
+    const text = await resp.text();
+    throw new Error(`Query video task ${taskId} failed (HTTP ${resp.status}): ${text.slice(0, 400)}`);
+  }
+  return await resp.json();
+}
+async function downloadVideoToFile(taskId, outputPath, directUrl, baseUrl, apiKey) {
+  const base = normalizeBaseUrl(baseUrl);
+  const key = resolveApiKey(apiKey);
+  let buf = null;
+  if (directUrl && /^https?:\/\//i.test(directUrl) && !directUrl.endsWith("/content")) {
+    try {
+      const r = await fetch(directUrl);
+      if (r.ok) {
+        const ab = await r.arrayBuffer();
+        if (ab.byteLength > 1024) buf = Buffer.from(ab);
+      }
+    } catch {
+    }
+  }
+  if (!buf) {
+    const resp = await fetch(`${base}/videos/${encodeURIComponent(taskId)}/content`, {
+      headers: { Authorization: `Bearer ${key}` }
+    });
+    if (!resp.ok) {
+      throw new Error(`Download video ${taskId} failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 400)}`);
+    }
+    buf = Buffer.from(await resp.arrayBuffer());
+  }
+  const resolved = path.resolve(outputPath);
+  await mkdir(path.dirname(resolved), { recursive: true });
+  await writeFile(resolved, buf);
+  return resolved;
+}
+async function submitVideoTask(opts) {
+  const base = normalizeBaseUrl(opts.baseUrl);
+  const key = resolveApiKey(opts.apiKey);
+  const { endpoint, payload } = await buildVideoRequest(opts);
+  const resp = await fetch(`${base}${endpoint}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(payload)
+  });
+  if (!resp.ok) {
+    throw new Error(`Video submission failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 500)}`);
+  }
+  const created = await resp.json();
+  const taskId = extractTaskId(created);
+  if (!opts.wait) {
+    return {
+      task_id: taskId,
+      status: created.status || "queued",
+      model: opts.model,
+      endpoint: `${base}${endpoint}`,
+      note: "Task submitted. Call get_video_task with this task_id to check progress and retrieve the video URL. Do NOT re-submit blindly."
+    };
+  }
+  const pollIntervalMs = Math.max(3, opts.pollIntervalSec ?? 10) * 1e3;
+  const deadline = Date.now() + Math.max(30, opts.maxWaitSec ?? 900) * 1e3;
+  while (true) {
+    if (Date.now() > deadline) {
+      return {
+        task_id: taskId,
+        status: "timeout",
+        note: "Polling timed out before completion. Save task_id and call get_video_task later instead of re-submitting."
+      };
+    }
+    const pollResp = await fetch(`${base}/videos/${encodeURIComponent(taskId)}`, {
+      headers: { Authorization: `Bearer ${key}` }
+    });
+    if (pollResp.status === 429) {
+      const retryAfter = Number(pollResp.headers.get("Retry-After") || "15");
+      await new Promise((r) => setTimeout(r, Math.max(5, retryAfter) * 1e3));
+      continue;
+    }
+    if (pollResp.status === 409) {
+      await new Promise((r) => setTimeout(r, pollIntervalMs));
+      continue;
+    }
+    if (!pollResp.ok) {
+      throw new Error(`Poll video task ${taskId} failed (HTTP ${pollResp.status}): ${(await pollResp.text()).slice(0, 400)}`);
+    }
+    const taskData = await pollResp.json();
+    const status = String(taskData.status || "").toLowerCase();
+    if (status === "completed" || status === "succeeded") {
+      const videoUrl = extractVideoUrl(taskData) || `${base}/videos/${taskId}/content`;
+      let savedPath;
+      if (opts.saveToPath) {
+        savedPath = await downloadVideoToFile(taskId, opts.saveToPath, videoUrl, base, key);
+      }
+      return {
+        task_id: taskId,
+        status: "completed",
+        video_url: videoUrl,
+        saved_path: savedPath,
+        raw: taskData
+      };
+    }
+    if (status === "failed" || status === "unverified") {
+      return {
+        task_id: taskId,
+        status,
+        raw: taskData
+      };
+    }
+    await new Promise((r) => setTimeout(r, pollIntervalMs));
+  }
+}
+async function generateOrEditImage(opts) {
+  const base = normalizeBaseUrl(opts.baseUrl);
+  const key = resolveApiKey(opts.apiKey);
+  const sources = (opts.sourceImages || []).filter(Boolean).slice(0, 3);
+  const size = opts.size || "1024x1024";
+  let resp;
+  if (sources.length === 0) {
+    resp = await fetch(`${base}/images/generations`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: opts.model,
+        prompt: opts.prompt,
+        size,
+        n: 1,
+        response_format: "url"
+      })
+    });
+  } else {
+    const allRemote = sources.every(isRemoteUrl);
+    if (allRemote && opts.model.trim().toLowerCase() !== "gpt-image-2a") {
+      resp = await fetch(`${base}/images/edits`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model: opts.model,
+          prompt: opts.prompt,
+          size,
+          n: 1,
+          images: sources
+        })
+      });
+    } else {
+      const form = new FormData();
+      form.append("model", opts.model);
+      form.append("prompt", opts.prompt);
+      form.append("size", size);
+      form.append("n", "1");
+      const fieldName = opts.model.trim().toLowerCase() === "gpt-image-2a" && sources.length === 1 ? "image" : "image[]";
+      for (let i = 0; i < sources.length; i++) {
+        const src = sources[i];
+        let bytes;
+        let mime = "image/png";
+        if (isRemoteUrl(src)) {
+          const dl = await fetch(src);
+          if (!dl.ok) throw new Error(`Failed to fetch source image URL: ${src}`);
+          bytes = new Uint8Array(await dl.arrayBuffer());
+          mime = dl.headers.get("content-type") || "image/png";
+        } else {
+          const buf = await readFile(src);
+          bytes = new Uint8Array(buf);
+          mime = guessImageMime(src);
+        }
+        form.append(fieldName, new Blob([bytes], { type: mime }), `source_${i + 1}.png`);
+      }
+      resp = await fetch(`${base}/images/edits`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}` },
+        body: form
+      });
+    }
+  }
+  if (!resp.ok) {
+    throw new Error(`Image request failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 500)}`);
+  }
+  const body = await resp.json();
+  const first = body.data?.[0];
+  if (!first) {
+    throw new Error(`Unexpected image response: ${JSON.stringify(body).slice(0, 400)}`);
+  }
+  let savedPath;
+  if (opts.saveToPath) {
+    const resolved = path.resolve(opts.saveToPath);
+    await mkdir(path.dirname(resolved), { recursive: true });
+    if (first.b64_json) {
+      await writeFile(resolved, Buffer.from(first.b64_json, "base64"));
+      savedPath = resolved;
+    } else if (first.url) {
+      const dl = await fetch(first.url);
+      if (dl.ok) {
+        await writeFile(resolved, Buffer.from(await dl.arrayBuffer()));
+        savedPath = resolved;
+      }
+    }
+  }
+  return {
+    model: opts.model,
+    size,
+    image_url: first.url || "",
+    has_base64: Boolean(first.b64_json),
+    saved_path: savedPath
+  };
+}
+
+// src/index.ts
+var server = new McpServer({
+  name: "lxmone-mcp-server",
+  version: "0.1.0"
+});
+server.tool(
+  "list_multimodal_models",
+  "List live available AI video, image, and LLM models from lxmone.xyz (no API key required). Use this before choosing a model ID.",
+  {
+    purpose: z.enum(["video", "image", "language", "all"]).default("video").describe("Filter models by purpose: video, image, language, or all"),
+    family: z.string().optional().describe("Optional model family substring filter, e.g. 'seedance', 'wan', 'minimax', 'kling', 'gpt-image'"),
+    base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+  },
+  async ({ purpose, family, base_url }) => {
+    let models = await fetchModelCatalog(base_url, true);
+    if (purpose !== "all") {
+      models = models.filter((m) => m.purpose === purpose);
+    }
+    if (family && family.trim()) {
+      const needle = family.trim().toLowerCase();
+      models = models.filter(
+        (m) => m.name.toLowerCase().includes(needle) || (m.family || "").toLowerCase().includes(needle) || (m.description || "").toLowerCase().includes(needle)
+      );
+    }
+    const summary = models.map((m) => ({
+      name: m.name,
+      purpose: m.purpose,
+      family: m.family || "",
+      protocol_id: m.protocol_id || "",
+      resolutions: m.capabilities?.resolutions || [],
+      duration_range: m.capabilities?.fixed_seconds?.length ? `${m.capabilities.fixed_seconds.join("/")}s` : m.capabilities?.min_seconds || m.capabilities?.max_seconds ? `${m.capabilities.min_seconds ?? ""}-${m.capabilities.max_seconds ?? ""}s` : "",
+      description: m.description || ""
+    }));
+    return {
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify(
+            {
+              source: "https://lxmone.xyz/api/v1/docs/model-catalog",
+              count: summary.length,
+              models: summary,
+              docs: "https://lxmone.xyz/docs/"
+            },
+            null,
+            2
+          )
+        }
+      ]
+    };
+  }
+);
+server.tool(
+  "generate_video",
+  "Submit an AI video generation task to lxmone.xyz (Seedance 2.5, Wan 3.0, MiniMax H3, Kling 4.0, Grok Imagine Video). Automatically adapts protocol payloads, encodes local image files to base64, and injects @image1 tags for Seedance 2.5. Requires LXMONE_API_KEY.",
+  {
+    model: z.string().default("seedance2.5-720s").describe("Model ID from list_multimodal_models (e.g. seedance2.5-720s, wan3.0-video, minimax-h3-8s, kling-4.0)"),
+    prompt: z.string().min(1).describe("Detailed scene, character motion, camera movement, and lighting prompt"),
+    duration: z.number().int().min(2).max(30).default(8).describe("Target duration in seconds (2-30 depending on model)"),
+    aspect_ratio: z.enum(["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]).default("9:16").describe("Output aspect ratio"),
+    resolution: z.enum(["480p", "720p", "1080p", "2K"]).default("720p").describe("Output resolution"),
+    reference_images: z.array(z.string()).optional().describe("Optional array of local image file paths or public HTTPS image URLs"),
+    reference_videos: z.array(z.string()).optional().describe("Optional array of public HTTPS reference video URLs"),
+    reference_audios: z.array(z.string()).optional().describe("Optional array of public HTTPS reference audio URLs"),
+    last_frame_image: z.string().optional().describe("Optional end-frame image path or URL (supported by minimax-h3-8s first/last frame transition)"),
+    wait: z.boolean().default(false).describe("If false (recommended for fast MCP response), returns task_id immediately; if true, polls until completed"),
+    save_to_path: z.string().optional().describe("Optional local .mp4 file path to download the finished video when wait=true"),
+    base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+  },
+  async (args) => {
+    const result = await submitVideoTask({
+      model: args.model,
+      prompt: args.prompt,
+      duration: args.duration,
+      aspectRatio: args.aspect_ratio,
+      resolution: args.resolution,
+      referenceImages: args.reference_images,
+      referenceVideos: args.reference_videos,
+      referenceAudios: args.reference_audios,
+      lastFrameImage: args.last_frame_image,
+      wait: args.wait,
+      saveToPath: args.save_to_path,
+      baseUrl: args.base_url
+    });
+    return {
+      content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
+    };
+  }
+);
+server.tool(
+  "get_video_task",
+  "Query the status and retrieve the video URL of an existing lxmone.xyz video task by task_id, with optional download to a local MP4 file. Requires LXMONE_API_KEY.",
+  {
+    task_id: z.string().min(1).describe("The task_id returned by generate_video"),
+    save_to_path: z.string().optional().describe("Optional local .mp4 path to download the video once completed"),
+    base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+  },
+  async ({ task_id, save_to_path, base_url }) => {
+    const taskData = await queryVideoTask(task_id, base_url);
+    const status = String(taskData.status || "").toLowerCase();
+    const videoUrl = extractVideoUrl(taskData);
+    let savedPath;
+    if ((status === "completed" || status === "succeeded") && save_to_path) {
+      savedPath = await downloadVideoToFile(task_id, save_to_path, videoUrl, base_url);
+    }
+    return {
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify(
+            {
+              task_id,
+              status: taskData.status || "unknown",
+              progress: taskData.progress,
+              video_url: videoUrl,
+              saved_path: savedPath,
+              raw: taskData
+            },
+            null,
+            2
+          )
+        }
+      ]
+    };
+  }
+);
+server.tool(
+  "generate_image",
+  "Generate a new image or edit 1-3 source images using GPT Image 2, Seedream 5.0 Pro, or Nano Banana via lxmone.xyz. Requires LXMONE_API_KEY.",
+  {
+    model: z.string().default("gpt-image-2").describe("Image model ID (e.g. gpt-image-2, gpt-image-2.6, seedream-5.0-pro, gpt-image-2a, nana-banana-2.1)"),
+    prompt: z.string().min(1).describe("Image generation or editing instruction"),
+    size: z.string().default("1024x1024").describe("Target dimensions, e.g. 1024x1024, 1536x1024, 1024x1536"),
+    source_images: z.array(z.string()).optional().describe("Optional 1-3 local image paths or HTTPS URLs to trigger multi-image editing (/v1/images/edits)"),
+    save_to_path: z.string().optional().describe("Optional local .png/.jpg path to save the generated image"),
+    base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+  },
+  async (args) => {
+    const result = await generateOrEditImage({
+      model: args.model,
+      prompt: args.prompt,
+      size: args.size,
+      sourceImages: args.source_images,
+      saveToPath: args.save_to_path,
+      baseUrl: args.base_url
+    });
+    return {
+      content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
+    };
+  }
+);
+server.tool(
+  "recommend_video_workflow",
+  "Recommend the optimal lxmone.xyz model and parameter combination for a given creative use case (short drama character consistency, action shots, lip-sync dialogue, e-commerce product videos, or fast previewing).",
+  {
+    use_case: z.string().min(1).describe("Describe your goal, e.g. 'vertical short drama consistent protagonist', 'dialogue with sound effects', 'e-commerce product showcase'"),
+    has_reference_images: z.boolean().default(true).describe("Whether you have local/URL reference images"),
+    budget_priority: z.enum(["quality", "balanced", "fast_cheap"]).default("balanced").describe("Priority between quality, balance, or fast low-cost preview")
+  },
+  async ({ use_case, has_reference_images, budget_priority }) => {
+    const q = use_case.toLowerCase();
+    let recommendedModel = "seedance2.5-720s";
+    let rationale = "Seedance 2.5 720s excels at multi-reference character & costume consistency with native audio output.";
+    let aspectRatio = "9:16";
+    let duration = 8;
+    if (!has_reference_images) {
+      recommendedModel = budget_priority === "fast_cheap" ? "wan3.0-video-s" : "wan3.0-video";
+      rationale = "Pure text-to-video works best with Wan 3.0 (Seedance 2.5 native-asset models require at least 1 reference image/video).";
+    } else if (/dialog|speak|voice|lip|sound|audio|对白|配音|口型|长镜头|15s|30s/.test(q)) {
+      recommendedModel = /15|30|long|长镜头/.test(q) ? "minimax-h3-15s" : "minimax-h3-8s";
+      rationale = "MiniMax H3 delivers native synchronized dialogue/SFX and supports first-frame + last-frame keyframe transitions on minimax-h3-8s.";
+      duration = recommendedModel === "minimax-h3-15s" ? 15 : 8;
+    } else if (/action|fight|motion|camera|chase|武打|动作|运镜|大动态/.test(q)) {
+      recommendedModel = "wan3.0-video";
+      rationale = "Wan 3.0 handles dynamic camera movements, physical motion, and Chinese cinematography prompts reliably.";
+    } else if (budget_priority === "fast_cheap") {
+      recommendedModel = "seedance2.5-480s";
+      rationale = "Seedance 2.5 480s provides the lowest-cost fast preview iteration before upgrading winning shots to seedance2.5-720s.";
+      duration = 5;
+    }
+    if (/landscape|youtube|cinema|16:9|横屏|电影/.test(q)) {
+      aspectRatio = "16:9";
+    } else if (/square|1:1|方形/.test(q)) {
+      aspectRatio = "1:1";
+    }
+    return {
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify(
+            {
+              recommended_model: recommendedModel,
+              suggested_params: {
+                aspect_ratio: aspectRatio,
+                duration,
+                resolution: recommendedModel.includes("480") ? "480p" : "720p"
+              },
+              rationale,
+              tips: [
+                "Use generate_image (gpt-image-2 or seedream-5.0-pro) first to create a clean character/product sheet, then pass it as reference_images.",
+                "For multi-shot short dramas, extract the last frame of Shot 1 and feed it into Shot 2's reference_images.",
+                "Prefer a visual infinite-canvas workflow for multi-shot storyboards? Try WanYou Studio (https://wyyl.pro/)."
+              ],
+              api_gateway: "https://lxmone.xyz/",
+              api_docs: "https://lxmone.xyz/docs/"
+            },
+            null,
+            2
+          )
+        }
+      ]
+    };
+  }
+);
+async function main() {
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+}
+main().catch((err) => {
+  console.error("[lxmone-mcp-server] Fatal error:", err);
+  process.exit(1);
+});

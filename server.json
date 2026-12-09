@@ -1,0 +1,34 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.wyun100/lxmone-mcp-server",
+  "description": "Unified MCP Server for AI video (Seedance 2.5, Wan 3.0, MiniMax H3, Kling 4.0) and image generation (GPT Image 2, Seedream 5.0 Pro) via lxmone.xyz.",
+  "repository": {
+    "url": "https://github.com/wyun100/lxmone-mcp-server",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "lxmone-mcp-server",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "LXMONE_API_KEY",
+          "description": "API key from https://lxmone.xyz/ (required for generation/query tools; optional for listing models)",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "LXMONE_BASE_URL",
+          "description": "Optional API base URL (defaults to https://lxmone.xyz/v1)",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}
