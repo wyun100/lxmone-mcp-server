@@ -1,5 +1,6 @@
 {
   "name": "lxmone-mcp-server",
+  "mcpName": "io.github.wyun100/lxmone-mcp-server",
   "version": "0.1.0",
   "description": "MCP Server & Agent Skill for unified AI video (Seedance 2.5, Wan 3.0, MiniMax H3, Kling 4.0) and image generation (GPT Image 2, Seedream 5.0 Pro) via lxmone.xyz",
   "license": "MIT",
