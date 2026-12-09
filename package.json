@@ -6,7 +6,7 @@
   "type": "module",
   "main": "./dist/index.js",
   "bin": {
-    "lxmone-mcp-server": "./dist/index.js"
+    "lxmone-mcp-server": "dist/index.js"
   },
   "files": [
     "dist",
@@ -30,7 +30,7 @@
   "homepage": "https://lxmone.xyz/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/wyun100/lxmone-mcp-server.git"
+    "url": "git+https://github.com/wyun100/lxmone-mcp-server.git"
   },
   "bugs": {
     "url": "https://github.com/wyun100/lxmone-mcp-server/issues"
