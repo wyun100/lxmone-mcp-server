@@ -9,7 +9,7 @@ This skill enables any Agent (Claude Code, Cursor, Codex, OpenCode, Windsurf, An
 
 ## Prerequisites
 
-1. Get an API key (`sk-...`) from **[https://lxmone.xyz/](https://lxmone.xyz/)** (API docs: [https://lxmone.xyz/docs/](https://lxmone.xyz/docs/)).
+1. Create an account and get an API key (`sk-...`) at **[https://lxmone.xyz/register](https://lxmone.xyz/register)** (Pay-as-you-go via Alipay CNY or USDT/USDC USD, no monthly subscription · API docs: [https://lxmone.xyz/docs/](https://lxmone.xyz/docs/)).
 2. Export `LXMONE_API_KEY="sk-..."` in your shell environment. (Listing models requires no API key.)
 
 ## Zero-Dependency CLI Helper

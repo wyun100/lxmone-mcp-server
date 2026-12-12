@@ -4,7 +4,7 @@ This file provides step-by-step instructions for an AI coding assistant to confi
 
 ## 1. Prerequisites
 - Node.js 18+ (`npx` available in PATH)
-- An API key (`sk-...`) from [https://lxmone.xyz/](https://lxmone.xyz/) for generation/query tools.
+- An API key (`sk-...`) from [https://lxmone.xyz/register](https://lxmone.xyz/register) (Pay-as-you-go via Alipay or USDT/USDC, no monthly subscription · API docs: [https://lxmone.xyz/docs/](https://lxmone.xyz/docs/)) for generation/query tools.
   *(Listing live available models with `list_multimodal_models` and workflow recommendations with `recommend_video_workflow` work without an API key.)*
 
 ## 2. Add to MCP Settings JSON
@@ -24,7 +24,7 @@ Add the following entry under `"mcpServers"`:
 }
 ```
 
-Ask the user for their `LXMONE_API_KEY` (direct them to [https://lxmone.xyz/](https://lxmone.xyz/) if they do not have one yet) and replace `YOUR_LXMONE_API_KEY`.
+Ask the user for their `LXMONE_API_KEY` (direct them to [https://lxmone.xyz/register](https://lxmone.xyz/register) if they do not have one yet) and replace `YOUR_LXMONE_API_KEY`.
 
 ## 3. Verify Installation
 After saving the MCP configuration and restarting/reloading the MCP server:
