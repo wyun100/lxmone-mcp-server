@@ -169,7 +169,7 @@ export function resolveApiKey(explicitKey?: string): string {
   if (!key) {
     throw new Error(
       "Missing LXMONE_API_KEY. Set the LXMONE_API_KEY environment variable in your MCP client config. " +
-        "Get a key at https://lxmone.xyz/ (请前往万有引力 API https://lxmone.xyz/ 获取 API Key 并配置环境变量 LXMONE_API_KEY)"
+        "Sign up & get a key at https://lxmone.xyz/register (Docs: https://lxmone.xyz/docs/ | 请前往万有引力 API https://lxmone.xyz/register 注册获取 API Key 并配置环境变量 LXMONE_API_KEY)"
     );
   }
   return key;

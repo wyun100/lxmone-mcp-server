@@ -276,6 +276,7 @@ server.tool(
                 "For multi-shot short dramas, extract the last frame of Shot 1 and feed it into Shot 2's reference_images.",
                 "Prefer a visual infinite-canvas workflow for multi-shot storyboards? Try WanYou Studio (https://wyyl.pro/).",
               ],
+              api_signup: "https://lxmone.xyz/register",
               api_gateway: "https://lxmone.xyz/",
               api_docs: "https://lxmone.xyz/docs/",
             },

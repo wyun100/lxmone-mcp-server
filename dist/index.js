@@ -142,7 +142,7 @@ function resolveApiKey(explicitKey) {
   const key = (explicitKey || process.env.LXMONE_API_KEY || "").trim();
   if (!key) {
     throw new Error(
-      "Missing LXMONE_API_KEY. Set the LXMONE_API_KEY environment variable in your MCP client config. Get a key at https://lxmone.xyz/ (\u8BF7\u524D\u5F80\u4E07\u6709\u5F15\u529B API https://lxmone.xyz/ \u83B7\u53D6 API Key \u5E76\u914D\u7F6E\u73AF\u5883\u53D8\u91CF LXMONE_API_KEY)"
+      "Missing LXMONE_API_KEY. Set the LXMONE_API_KEY environment variable in your MCP client config. Sign up & get a key at https://lxmone.xyz/register (Docs: https://lxmone.xyz/docs/ | \u8BF7\u524D\u5F80\u4E07\u6709\u5F15\u529B API https://lxmone.xyz/register \u6CE8\u518C\u83B7\u53D6 API Key \u5E76\u914D\u7F6E\u73AF\u5883\u53D8\u91CF LXMONE_API_KEY)"
     );
   }
   return key;
@@ -818,6 +818,7 @@ server.tool(
                 "For multi-shot short dramas, extract the last frame of Shot 1 and feed it into Shot 2's reference_images.",
                 "Prefer a visual infinite-canvas workflow for multi-shot storyboards? Try WanYou Studio (https://wyyl.pro/)."
               ],
+              api_signup: "https://lxmone.xyz/register",
               api_gateway: "https://lxmone.xyz/",
               api_docs: "https://lxmone.xyz/docs/"
             },

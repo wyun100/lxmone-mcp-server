@@ -33,7 +33,7 @@ function parseArgs(argv) {
 function requireKey() {
   const key = (process.env.LXMONE_API_KEY || "").trim();
   if (!key) {
-    console.error("Missing LXMONE_API_KEY environment variable. Get a key at https://lxmone.xyz/");
+    console.error("Missing LXMONE_API_KEY environment variable. Create an account & key at https://lxmone.xyz/register (Docs: https://lxmone.xyz/docs/)");
     process.exit(1);
   }
   return key;

@@ -4,7 +4,7 @@
 
 **MCP Server & Agent Skill (2-in-1) for unified AI video & image generation via [lxmone.xyz](https://lxmone.xyz/) (万有引力 API)** — let Claude Desktop, Cursor, Claude Code, Windsurf, or Cherry Studio generate videos with **Seedance 2.5, Wan 3.0, MiniMax H3, Kling 4.0, Grok Imagine Video** and images with **GPT Image 2, Seedream 5.0 Pro, Nano Banana** in one sentence.
 
-> 🔑 **Get your API Key:** [https://lxmone.xyz/](https://lxmone.xyz/) · 📖 **API Docs:** [https://lxmone.xyz/docs/](https://lxmone.xyz/docs/) · 🧩 **Live Model Plaza:** [https://lxmone.xyz/model-plaza](https://lxmone.xyz/model-plaza)  
+> 🔑 **Create Account & Get API Key (Pay-as-you-go · Alipay & USDT/USDC):** [https://lxmone.xyz/register](https://lxmone.xyz/register) · 📖 **API Docs (EN/ZH):** [https://lxmone.xyz/docs/](https://lxmone.xyz/docs/) · 🧩 **Live Model Plaza:** [https://lxmone.xyz/model-plaza](https://lxmone.xyz/model-plaza)  
 > 🎬 **Want a visual infinite canvas for multi-shot AI short dramas & e-commerce workflows?** Try **[WanYou Studio / 万有影力 (wyyl.pro)](https://wyyl.pro/)** ([Workflow Guides](https://wyyl.pro/guides/)).
 
 ---
@@ -25,8 +25,8 @@
 ## Quick Start (MCP Clients) / 快速接入
 
 ### 1. Get an API Key
-Sign up and create an API Key (`sk-...`) at **[https://lxmone.xyz/](https://lxmone.xyz/)** (万有引力 API).  
-*(Note: `list_multimodal_models` and `recommend_video_workflow` work even without an API key.)*
+Sign up and create an API Key (`sk-...`) at **[https://lxmone.xyz/register](https://lxmone.xyz/register)** (Pay-as-you-go via Alipay CNY or USDT/USDC USD, no monthly subscription — [API Docs](https://lxmone.xyz/docs/)).  
+*(Note: `list_multimodal_models` and `recommend_video_workflow` work immediately without an API key.)*
 
 ### 2. Claude Desktop / Cursor / Windsurf / Cherry Studio
 Add this snippet to your MCP configuration (`claude_desktop_config.json`, `.cursor/mcp.json`, or Windsurf MCP settings):
