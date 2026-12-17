@@ -1,5 +1,7 @@
 # lxmone-mcp-server
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-wyun100-lxmone-mcp-server-baefde01/badge.svg)](https://www.tensorblock.co/mcp/servers/github-wyun100-lxmone-mcp-server-baefde01)
+
 [![npm version](https://img.shields.io/npm/v/lxmone-mcp-server.svg)](https://www.npmjs.com/package/lxmone-mcp-server)
 
 **MCP Server & Agent Skill (2-in-1) for unified AI video & image generation via [lxmone.xyz](https://lxmone.xyz/) (万有引力 API)** — let Claude Desktop, Cursor, Claude Code, Windsurf, or Cherry Studio generate videos with **Seedance 2.5, Wan 3.0, MiniMax H3, Grok Imagine Video** and images with **GPT Image 2, Seedream 5.0 Pro, Nano Banana** in one sentence (with live model catalog sync).
