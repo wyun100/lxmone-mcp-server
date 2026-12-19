@@ -1,7 +1,7 @@
 {
   "name": "lxmone-mcp-server",
   "mcpName": "io.github.wyun100/lxmone-mcp-server",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MCP Server & Agent Skill for unified AI video (Seedance 2.5, Wan 3.0, MiniMax H3) and image generation (GPT Image 2, Seedream 5.0 Pro, Nano Banana) via lxmone.xyz",
   "license": "MIT",
   "type": "module",
@@ -39,7 +39,7 @@
     "node": ">=18.0.0"
   },
   "scripts": {
-    "build": "tsup src/index.ts --format esm --target node18 --platform node --clean",
+    "build": "tsup src/index.ts src/client.ts --format esm --target node18 --platform node --clean",
     "start": "node dist/index.js",
     "test": "node tests/smoke.mjs"
   },

@@ -50,7 +50,14 @@ const URL_ONLY_SEEDANCE_MODELS = new Set([
 
 const URL_ONLY_REFERENCE_MODELS = new Set([
   "kling-4.0",
+  "kling-4.5",
   "kling-video-v4",
+  "pixverse-v7",
+  "happywan",
+  "happywan-fixed",
+  "muse2-video",
+  "muse2-video-c",
+  "wan3.0-fixed",
   "wan3-720",
   "minimax-h3",
   "seedance2.5-1",
@@ -145,6 +152,156 @@ const FALLBACK_MODELS: CatalogModel[] = [
     available: true,
     description: "Seedream 5.0 Pro image generation & reference editing",
     capabilities: { reference_images: true },
+  },
+  {
+    name: "gemini-omni-1.2-flash",
+    purpose: "video",
+    family: "omni-flash",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Google Gemini Omni 1.2 Flash (360p/720p/1080p/4K, 3-15s, native audio)",
+    capabilities: { resolutions: ["360p", "720p", "1080p", "4K"], min_seconds: 3, max_seconds: 15, audio_output: true, reference_images: true },
+  },
+  {
+    name: "grok-imagine-video-1.5",
+    purpose: "video",
+    family: "grok-video",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "xAI Grok Imagine 1.5 Protocol A (480p/720p/1080p, 1-15s; 1080p T2V or first frame only)",
+    capabilities: { resolutions: ["480p", "720p", "1080p"], min_seconds: 1, max_seconds: 15, reference_images: true },
+  },
+  {
+    name: "happywan",
+    purpose: "video",
+    family: "wan",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Happy Wan per-second video (480p/720p/1080p, 4-45s, URL references)",
+    capabilities: { resolutions: ["480p", "720p", "1080p"], min_seconds: 4, max_seconds: 45, reference_images: true, reference_videos: true, reference_audios: true },
+  },
+  {
+    name: "happywan-fixed",
+    purpose: "video",
+    family: "wan",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Happy Wan flat-rate video (480p/720p/1080p, 4-45s, URL references)",
+    capabilities: { resolutions: ["480p", "720p", "1080p"], min_seconds: 4, max_seconds: 45, reference_images: true, reference_audios: true },
+  },
+  {
+    name: "kling-4.5",
+    purpose: "video",
+    family: "kling",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Kling 4.5 flat-rate video (480p/1080p, 4-45s, URL references, native audio)",
+    capabilities: { resolutions: ["480p", "1080p"], min_seconds: 4, max_seconds: 45, reference_images: true, audio_output: true },
+  },
+  {
+    name: "pixverse-v7",
+    purpose: "video",
+    family: "pixverse",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "PixVerse V7 video (480p/720p/1080p/2K, 4-60s, URL references, native audio)",
+    capabilities: { resolutions: ["480p", "720p", "1080p", "2K"], min_seconds: 4, max_seconds: 60, reference_images: true, reference_videos: true, reference_audios: true, audio_output: true },
+  },
+  {
+    name: "muse2-video",
+    purpose: "video",
+    family: "meta",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Meta Muse 2 per-second video (720p, 5-30s, URL references)",
+    capabilities: { resolutions: ["720p"], min_seconds: 5, max_seconds: 30, reference_images: true, reference_videos: true, reference_audios: true, audio_output: true },
+  },
+  {
+    name: "muse2-video-c",
+    purpose: "video",
+    family: "meta",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Meta Muse 2 flat-rate video (720p, 5-20s, URL references)",
+    capabilities: { resolutions: ["720p"], min_seconds: 5, max_seconds: 20, reference_images: true, reference_videos: true, reference_audios: true, audio_output: true },
+  },
+  {
+    name: "wan3.0-fixed",
+    purpose: "video",
+    family: "wan",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Wan 3.0 flat-rate video (720p/1080p, 5-30s, URL references)",
+    capabilities: { resolutions: ["720p", "1080p"], min_seconds: 5, max_seconds: 30, reference_images: true, reference_videos: true, reference_audios: true, audio_output: true },
+  },
+  {
+    name: "seed-audio-1.5",
+    purpose: "audio",
+    family: "seed-audio",
+    protocol_id: "async-audio-generations",
+    available: true,
+    description: "ByteDance Seed Audio 1.5 async speech & dubbing",
+    capabilities: { reference_images: true, reference_videos: true, reference_audios: true, audio_output: true },
+  },
+  {
+    name: "seed-tts-3.0",
+    purpose: "audio",
+    family: "seed-audio",
+    protocol_id: "async-audio-generations",
+    available: true,
+    description: "ByteDance Seed TTS 3.0 async text-to-speech (MP3)",
+    capabilities: { audio_output: true },
+  },
+  {
+    name: "gemini-3.8-flash-tts",
+    purpose: "audio",
+    family: "gemini-tts",
+    protocol_id: "gemini-native-tts",
+    available: true,
+    description: "Google Gemini 3.8 Flash TTS (raw PCM audio/l16, 24kHz)",
+    capabilities: { audio_output: true },
+  },
+  {
+    name: "minimax-music-3",
+    purpose: "audio",
+    family: "music",
+    protocol_id: "openai-chat-music",
+    available: true,
+    description: "MiniMax Music 3 synchronous AI music (600s timeout, no retry)",
+    capabilities: { audio_output: true },
+  },
+  {
+    name: "suno-v5.5",
+    purpose: "audio",
+    family: "music",
+    protocol_id: "openai-chat-music",
+    available: true,
+    description: "Suno v5.5 synchronous AI music (600s timeout, no retry)",
+    capabilities: { audio_output: true },
+  },
+  {
+    name: "gemini-4-carbon-high",
+    purpose: "language",
+    family: "gemini",
+    protocol_id: "openai-chat",
+    available: true,
+    description: "Google Gemini 4 Carbon High flagship LLM",
+  },
+  {
+    name: "gemini-4-hydrogen-high",
+    purpose: "language",
+    family: "gemini",
+    protocol_id: "openai-chat",
+    available: true,
+    description: "Google Gemini 4 Hydrogen High fast LLM",
+  },
+  {
+    name: "gemini-4-neon-high",
+    purpose: "language",
+    family: "gemini",
+    protocol_id: "openai-chat",
+    available: true,
+    description: "Google Gemini 4 Neon High reasoning LLM",
   },
 ];
 
@@ -309,7 +466,7 @@ export async function buildVideoRequest(opts: VideoGenerateOptions): Promise<{ e
   const protocolId = entry.protocol_id || "async-video-videos";
   const caps = entry.capabilities || {};
 
-  const duration = Math.max(2, Math.min(30, Math.round(opts.duration ?? 8)));
+  const duration = Math.max(1, Math.min(60, Math.round(opts.duration ?? 8)));
   const aspectRatio = opts.aspectRatio || "16:9";
   const resolution = opts.resolution || "720p";
 
@@ -729,5 +886,322 @@ export async function generateOrEditImage(opts: ImageGenerateOptions): Promise<R
     image_url: first.url || "",
     has_base64: Boolean(first.b64_json),
     saved_path: savedPath,
+  };
+}
+
+export function originFromBaseUrl(baseUrl?: string): string {
+  try {
+    return new URL(normalizeBaseUrl(baseUrl)).origin;
+  } catch {
+    return "https://lxmone.xyz";
+  }
+}
+
+export function pcmL16ToWav(pcm: Buffer, sampleRate = 24000, channels = 1, bitsPerSample = 16): Buffer {
+  const byteRate = sampleRate * channels * (bitsPerSample / 8);
+  const blockAlign = channels * (bitsPerSample / 8);
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + pcm.length, 4);
+  header.write("WAVE", 8);
+  header.write("fmt ", 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([header, pcm]);
+}
+
+export interface AudioGenerateOptions {
+  model: string;
+  text: string;
+  voiceId?: string;
+  referenceImages?: string[];
+  referenceVideos?: string[];
+  referenceAudios?: string[];
+  callbackUrl?: string;
+  wait?: boolean;
+  pollIntervalSec?: number;
+  maxWaitSec?: number;
+  saveToPath?: string;
+  baseUrl?: string;
+  apiKey?: string;
+}
+
+export function buildAudioRequest(opts: AudioGenerateOptions): {
+  mode: "async" | "gemini_tts";
+  path: string;
+  payload: Record<string, unknown>;
+} {
+  const model = opts.model.trim();
+  const lower = model.toLowerCase();
+
+  if (lower === "gemini-3.8-flash-tts") {
+    const speechConfig: Record<string, unknown> = {};
+    if (opts.voiceId?.trim()) {
+      speechConfig.voiceConfig = { prebuiltVoiceConfig: { voiceName: opts.voiceId.trim() } };
+    }
+    const generationConfig: Record<string, unknown> = { responseModalities: ["AUDIO"] };
+    if (Object.keys(speechConfig).length > 0) generationConfig.speechConfig = speechConfig;
+    return {
+      mode: "gemini_tts",
+      path: "/v1beta/models/gemini-3.8-flash-tts:generateContent",
+      payload: {
+        contents: [{ parts: [{ text: opts.text }] }],
+        generationConfig,
+      },
+    };
+  }
+
+  const payload: Record<string, unknown> = {
+    model,
+    prompt: opts.text,
+  };
+  if (opts.voiceId?.trim()) payload.voice_id = opts.voiceId.trim();
+  if (opts.callbackUrl?.trim()) payload.callback_url = opts.callbackUrl.trim();
+  if (lower === "seed-audio-1.5") {
+    if (opts.referenceImages?.length) payload.reference_images = opts.referenceImages;
+    if (opts.referenceVideos?.length) payload.reference_videos = opts.referenceVideos;
+    if (opts.referenceAudios?.length) payload.reference_audios = opts.referenceAudios;
+  }
+  return {
+    mode: "async",
+    path: "/audio/generations",
+    payload,
+  };
+}
+
+export function extractAudioUrl(taskData: Record<string, unknown>): string {
+  const meta = (taskData.metadata as Record<string, unknown> | undefined) || {};
+  for (const candidate of [meta.direct_url, taskData.audio_url, taskData.url]) {
+    if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
+  }
+  return "";
+}
+
+export async function queryAudioTask(taskId: string, baseUrl?: string, apiKey?: string): Promise<Record<string, unknown>> {
+  const base = normalizeBaseUrl(baseUrl);
+  const key = resolveApiKey(apiKey);
+  const resp = await fetch(`${base}/audio/tasks/${encodeURIComponent(taskId)}`, {
+    headers: { Authorization: `Bearer ${key}` },
+  });
+  if (!resp.ok) {
+    throw new Error(`Query audio task ${taskId} failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 400)}`);
+  }
+  return (await resp.json()) as Record<string, unknown>;
+}
+
+export async function downloadAudioToFile(
+  taskId: string,
+  outputPath: string,
+  directUrl: string,
+  baseUrl?: string,
+  apiKey?: string
+): Promise<string> {
+  const base = normalizeBaseUrl(baseUrl);
+  const key = resolveApiKey(apiKey);
+  let buf: Buffer | null = null;
+
+  if (directUrl && /^https?:\/\//i.test(directUrl) && !directUrl.endsWith("/content")) {
+    try {
+      const r = await fetch(directUrl);
+      if (r.ok) {
+        const ab = await r.arrayBuffer();
+        if (ab.byteLength > 256) buf = Buffer.from(ab);
+      }
+    } catch {
+      // Fall back to authenticated /content
+    }
+  }
+
+  if (!buf) {
+    const resp = await fetch(`${base}/audio/tasks/${encodeURIComponent(taskId)}/content`, {
+      headers: { Authorization: `Bearer ${key}` },
+    });
+    if (!resp.ok) {
+      throw new Error(`Download audio ${taskId} failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 400)}`);
+    }
+    buf = Buffer.from(await resp.arrayBuffer());
+  }
+
+  const resolved = path.resolve(outputPath);
+  await mkdir(path.dirname(resolved), { recursive: true });
+  await writeFile(resolved, buf);
+  return resolved;
+}
+
+export async function generateGeminiTts(opts: AudioGenerateOptions): Promise<Record<string, unknown>> {
+  const origin = originFromBaseUrl(opts.baseUrl);
+  const key = resolveApiKey(opts.apiKey);
+  const req = buildAudioRequest({ ...opts, model: "gemini-3.8-flash-tts" });
+
+  const resp = await fetch(`${origin}${req.path}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(req.payload),
+  });
+  if (!resp.ok) {
+    throw new Error(`Gemini TTS failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 500)}`);
+  }
+
+  const body = (await resp.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ inlineData?: { mimeType?: string; data?: string } }> } }>;
+  };
+  const inline = body.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
+  if (!inline?.data) {
+    throw new Error(`Unexpected Gemini TTS response (missing inlineData): ${JSON.stringify(body).slice(0, 400)}`);
+  }
+
+  const pcm = Buffer.from(inline.data, "base64");
+  const mime = inline.mimeType || "audio/l16;rate=24000";
+  const rateMatch = mime.match(/rate=(\d+)/i);
+  const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
+
+  let savedPath: string | undefined;
+  if (opts.saveToPath) {
+    const resolved = path.resolve(opts.saveToPath);
+    await mkdir(path.dirname(resolved), { recursive: true });
+    const outBuf = resolved.toLowerCase().endsWith(".wav") ? pcmL16ToWav(pcm, sampleRate) : pcm;
+    await writeFile(resolved, outBuf);
+    savedPath = resolved;
+  }
+
+  return {
+    model: "gemini-3.8-flash-tts",
+    status: "completed",
+    mime_type: mime,
+    sample_rate: sampleRate,
+    bytes: pcm.length,
+    saved_path: savedPath,
+  };
+}
+
+export async function submitAudioTask(opts: AudioGenerateOptions): Promise<Record<string, unknown>> {
+  const req = buildAudioRequest(opts);
+  if (req.mode === "gemini_tts") {
+    return generateGeminiTts(opts);
+  }
+
+  const base = normalizeBaseUrl(opts.baseUrl);
+  const key = resolveApiKey(opts.apiKey);
+  const resp = await fetch(`${base}${req.path}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(req.payload),
+  });
+  if (!resp.ok) {
+    throw new Error(`Audio submission failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 500)}`);
+  }
+
+  const created = (await resp.json()) as Record<string, unknown>;
+  const taskId = extractTaskId(created);
+
+  if (!opts.wait) {
+    return {
+      task_id: taskId,
+      status: created.status || "queued",
+      model: opts.model,
+      endpoint: `${base}${req.path}`,
+      note: "Audio task submitted. Call get_audio_task with this task_id to check progress and download. Do NOT re-submit blindly.",
+    };
+  }
+
+  const pollIntervalMs = Math.max(3, opts.pollIntervalSec ?? 6) * 1000;
+  const deadline = Date.now() + Math.max(30, opts.maxWaitSec ?? 600) * 1000;
+
+  while (true) {
+    if (Date.now() > deadline) {
+      return {
+        task_id: taskId,
+        status: "timeout",
+        note: "Polling timed out before completion. Save task_id and call get_audio_task later instead of re-submitting.",
+      };
+    }
+
+    const taskData = await queryAudioTask(taskId, base, key);
+    const status = String(taskData.status || "").toLowerCase();
+    if (status === "completed" || status === "succeeded") {
+      const audioUrl = extractAudioUrl(taskData) || `${base}/audio/tasks/${taskId}/content`;
+      let savedPath: string | undefined;
+      if (opts.saveToPath) {
+        savedPath = await downloadAudioToFile(taskId, opts.saveToPath, audioUrl, base, key);
+      }
+      return {
+        task_id: taskId,
+        status: "completed",
+        audio_url: audioUrl,
+        saved_path: savedPath,
+        raw: taskData,
+      };
+    }
+    if (status === "failed" || status === "unverified") {
+      return { task_id: taskId, status, raw: taskData };
+    }
+    await new Promise((r) => setTimeout(r, pollIntervalMs));
+  }
+}
+
+export interface MusicGenerateOptions {
+  model: "minimax-music-3" | "suno-v5.5";
+  prompt: string;
+  instrumental?: boolean;
+  tags?: string;
+  title?: string;
+  baseUrl?: string;
+  apiKey?: string;
+}
+
+export function buildMusicRequest(opts: MusicGenerateOptions): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
+    model: opts.model,
+    messages: [{ role: "user", content: opts.prompt }],
+    stream: false,
+  };
+  if (opts.model === "minimax-music-3") {
+    if (typeof opts.instrumental === "boolean") payload.instrumental = opts.instrumental;
+  } else {
+    if (typeof opts.instrumental === "boolean") payload.make_instrumental = opts.instrumental;
+    if (opts.tags?.trim()) payload.tags = opts.tags.trim();
+    if (opts.title?.trim()) payload.title = opts.title.trim();
+  }
+  return payload;
+}
+
+export async function generateMusic(opts: MusicGenerateOptions): Promise<Record<string, unknown>> {
+  const base = normalizeBaseUrl(opts.baseUrl);
+  const key = resolveApiKey(opts.apiKey);
+  const payload = buildMusicRequest(opts);
+
+  // Synchronous music generation can take ~5+ min; 600s timeout and ZERO automatic retry.
+  const resp = await fetch(`${base}/chat/completions`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(600_000),
+  });
+  if (!resp.ok) {
+    throw new Error(`Music generation failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 500)}`);
+  }
+  const body = (await resp.json()) as { choices?: Array<{ message?: { content?: string } }> };
+  const content = body.choices?.[0]?.message?.content || "";
+  return {
+    model: opts.model,
+    status: "completed",
+    content,
+    raw: body,
   };
 }

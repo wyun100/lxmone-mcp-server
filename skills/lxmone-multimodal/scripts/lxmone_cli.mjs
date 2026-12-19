@@ -185,12 +185,91 @@ async function cmdImage(args) {
   console.log(JSON.stringify({ model, image_url: first.url || "", saved_path: args.out }, null, 2));
 }
 
+async function cmdAudio(args) {
+  const key = requireKey();
+  const model = args.model || "seed-tts-3.0";
+  const text = args.text || args.prompt || "";
+  if (!text) throw new Error("--text (or --prompt) is required");
+  if (model.toLowerCase() === "gemini-3.8-flash-tts") {
+    const origin = new URL(DEFAULT_BASE).origin;
+    const generationConfig = { responseModalities: ["AUDIO"] };
+    if (args.voice) generationConfig.speechConfig = { voiceConfig: { prebuiltVoiceConfig: { voiceName: args.voice } } };
+    const resp = await fetch(`${origin}/v1beta/models/gemini-3.8-flash-tts:generateContent`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts: [{ text }] }], generationConfig }),
+    });
+    if (!resp.ok) throw new Error(`Gemini TTS failed (HTTP ${resp.status}): ${await resp.text()}`);
+    const body = await resp.json();
+    const inline = body.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
+    if (!inline?.data) throw new Error("Missing inlineData in Gemini TTS response");
+    const pcm = Buffer.from(inline.data, "base64");
+    if (args.out) {
+      const outPath = path.resolve(args.out);
+      await mkdir(path.dirname(outPath), { recursive: true });
+      await writeFile(outPath, pcm);
+    }
+    console.log(JSON.stringify({ model, status: "completed", mime_type: inline.mimeType || "audio/l16", bytes: pcm.length, saved_path: args.out }, null, 2));
+    return;
+  }
+  const payload = { model, prompt: text };
+  if (args.voice) payload.voice_id = args.voice;
+  const resp = await fetch(`${DEFAULT_BASE}/audio/generations`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!resp.ok) throw new Error(`Audio failed (HTTP ${resp.status}): ${await resp.text()}`);
+  const created = await resp.json();
+  const taskId = created.id || created.task_id || created.request_id || created.data?.id;
+  console.log(JSON.stringify({ task_id: taskId, status: created.status || "queued", model }, null, 2));
+}
+
+async function cmdAudioTask(args) {
+  const key = requireKey();
+  const id = args.id;
+  if (!id) throw new Error("--id is required");
+  const resp = await fetch(`${DEFAULT_BASE}/audio/tasks/${encodeURIComponent(id)}`, {
+    headers: { Authorization: `Bearer ${key}` },
+  });
+  if (!resp.ok) throw new Error(`Audio query failed (HTTP ${resp.status}): ${await resp.text()}`);
+  const data = await resp.json();
+  const url = data.metadata?.direct_url || data.audio_url || data.url || "";
+  if (args.out && ["completed", "succeeded"].includes(String(data.status || "").toLowerCase())) {
+    const dlUrl = url || `${DEFAULT_BASE}/audio/tasks/${encodeURIComponent(id)}/content`;
+    const dl = await fetch(dlUrl, dlUrl.endsWith("/content") ? { headers: { Authorization: `Bearer ${key}` } } : {});
+    const outPath = path.resolve(args.out);
+    await mkdir(path.dirname(outPath), { recursive: true });
+    await writeFile(outPath, Buffer.from(await dl.arrayBuffer()));
+  }
+  console.log(JSON.stringify({ task_id: id, status: data.status, audio_url: url, saved_path: args.out }, null, 2));
+}
+
+async function cmdMusic(args) {
+  const key = requireKey();
+  const model = args.model || "suno-v5.5";
+  const prompt = args.prompt || "";
+  if (!prompt) throw new Error("--prompt is required");
+  const payload = { model, messages: [{ role: "user", content: prompt }], stream: false };
+  if (args.tags && model === "suno-v5.5") payload.tags = args.tags;
+  if (args.title && model === "suno-v5.5") payload.title = args.title;
+  const resp = await fetch(`${DEFAULT_BASE}/chat/completions`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(600_000),
+  });
+  if (!resp.ok) throw new Error(`Music failed (HTTP ${resp.status}): ${await resp.text()}`);
+  const body = await resp.json();
+  console.log(JSON.stringify({ model, status: "completed", content: body.choices?.[0]?.message?.content || "" }, null, 2));
+}
+
 const args = parseArgs(process.argv.slice(2));
 const cmd = args._[0];
 
-const handlers = { models: cmdModels, video: cmdVideo, task: cmdTask, image: cmdImage };
+const handlers = { models: cmdModels, video: cmdVideo, task: cmdTask, image: cmdImage, audio: cmdAudio, "audio-task": cmdAudioTask, music: cmdMusic };
 if (!cmd || !handlers[cmd]) {
-  console.error("Usage: node lxmone_cli.mjs <models|video|task|image> [options]");
+  console.error("Usage: node lxmone_cli.mjs <models|video|task|image|audio|audio-task|music> [options]");
   process.exit(1);
 }
 

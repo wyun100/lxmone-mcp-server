@@ -11,11 +11,14 @@
 
 ## Features / 核心特性
 
-- **5 Ready-to-Use MCP Tools (`stdio`)**:
-  - `list_multimodal_models` — Live zero-auth catalog sync from `https://lxmone.xyz/api/v1/docs/model-catalog` (80+ models, filterable by `video` / `image` / `language` / family).
-  - `generate_video` — Unified submission for Protocol A (`/v1/videos`) and Protocol B (`/v1/videos/generations`), auto-encoding local image files to base64 and auto-injecting Seedance 2.5 `@image1` prompt tags.
+- **8 Ready-to-Use MCP Tools (`stdio`, v0.2.0)**:
+  - `list_multimodal_models` — Live zero-auth catalog sync from `https://lxmone.xyz/api/v1/docs/model-catalog` (90+ available models, filterable by `video` / `image` / `audio` / `language` / family).
+  - `generate_video` — Unified submission for Protocol A (`/v1/videos`) and Protocol B (`/v1/videos/generations`), supporting `360p`–`4K`, `1–60s` durations (e.g. `gemini-omni-1.2-flash`, `grok-imagine-video-1.5`, `happywan`, `kling-4.5`, `pixverse-v7`, `muse2-video`, `wan3.0-fixed`), auto-encoding local image files to base64, and auto-injecting Seedance 2.5 `@image1` prompt tags.
   - `get_video_task` — Safe async polling & MP4 download by `task_id` without ever double-billing.
   - `generate_image` — Text-to-image (`/v1/images/generations`) & 1–3 image editing (`/v1/images/edits` multipart) with GPT Image 2 / Seedream 5.0 Pro / Nano Banana.
+  - `generate_audio` — Speech, dubbing & TTS via `seed-tts-3.0`, `seed-audio-1.5` (`/v1/audio/generations`), and `gemini-3.8-flash-tts` (`/v1beta` raw PCM, auto-wrapped to WAV when saving `.wav`).
+  - `get_audio_task` — Safe async polling & download for `seed-audio-1.5` / `seed-tts-3.0` tasks without re-billing.
+  - `generate_music` — Synchronous AI music via `suno-v5.5` or `minimax-music-3` (600s timeout, zero auto-retry).
   - `recommend_video_workflow` — Recommends the best model & parameters for short drama consistency, dialogue/SFX, action motion, or low-cost previewing.
 - **2-in-1 Agent Skill Included**: Ships with [`skills/lxmone-multimodal/SKILL.md`](./skills/lxmone-multimodal/SKILL.md) + a zero-dependency Node 18+ CLI helper so you can install it directly with `npx skills add wyun100/lxmone-mcp-server`.
 - **Instant `npx` Execution**: Published on npm as [`lxmone-mcp-server`](https://www.npmjs.com/package/lxmone-mcp-server) — run `npx -y lxmone-mcp-server` immediately with zero build required (or `npx -y github:wyun100/lxmone-mcp-server` directly from GitHub).

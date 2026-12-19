@@ -5,27 +5,32 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import {
   DEFAULT_BASE_URL,
+  downloadAudioToFile,
   downloadVideoToFile,
+  extractAudioUrl,
   extractVideoUrl,
   fetchModelCatalog,
+  generateMusic,
   generateOrEditImage,
+  queryAudioTask,
   queryVideoTask,
+  submitAudioTask,
   submitVideoTask,
 } from "./client.js";
 
 const server = new McpServer({
   name: "lxmone-mcp-server",
-  version: "0.1.0",
+  version: "0.2.0",
 });
 
 server.tool(
   "list_multimodal_models",
-  "List live available AI video, image, and LLM models from lxmone.xyz (no API key required). Use this before choosing a model ID.",
+  "List live available AI video, image, audio, and LLM models from lxmone.xyz (no API key required). Use this before choosing a model ID.",
   {
     purpose: z
-      .enum(["video", "image", "language", "all"])
+      .enum(["video", "image", "audio", "language", "all"])
       .default("video")
-      .describe("Filter models by purpose: video, image, language, or all"),
+      .describe("Filter models by purpose: video, image, audio, language, or all"),
     family: z
       .string()
       .optional()
@@ -91,12 +96,12 @@ server.tool(
       .default("seedance2.5-720s")
       .describe("Model ID from list_multimodal_models (e.g. seedance2.5-720s, wan3.0-video, minimax-h3-8s, kling-4.0)"),
     prompt: z.string().min(1).describe("Detailed scene, character motion, camera movement, and lighting prompt"),
-    duration: z.number().int().min(2).max(30).default(8).describe("Target duration in seconds (2-30 depending on model)"),
+    duration: z.number().int().min(1).max(60).default(8).describe("Target duration in seconds (1-60 depending on model)"),
     aspect_ratio: z
       .enum(["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"])
       .default("9:16")
       .describe("Output aspect ratio"),
-    resolution: z.enum(["480p", "720p", "1080p", "2K"]).default("720p").describe("Output resolution"),
+    resolution: z.enum(["360p", "480p", "720p", "1080p", "2K", "4K"]).default("720p").describe("Output resolution"),
     reference_images: z
       .array(z.string())
       .optional()
@@ -286,6 +291,92 @@ server.tool(
         },
       ],
     };
+  }
+);
+
+server.tool(
+  "generate_audio",
+  "Generate speech/TTS/dubbing via lxmone.xyz (seed-audio-1.5, seed-tts-3.0 async /v1/audio/generations, or gemini-3.8-flash-tts sync /v1beta native PCM). Requires LXMONE_API_KEY.",
+  {
+    model: z
+      .enum(["seed-audio-1.5", "seed-tts-3.0", "gemini-3.8-flash-tts"])
+      .default("seed-tts-3.0")
+      .describe("Audio/TTS model ID"),
+    text: z.string().min(1).describe("Script or text to synthesize"),
+    voice_id: z.string().optional().describe("Optional voice ID or Gemini prebuilt voiceName"),
+    reference_images: z.array(z.string()).optional().describe("Optional reference image URLs for seed-audio-1.5"),
+    reference_videos: z.array(z.string()).optional().describe("Optional reference video URLs for seed-audio-1.5"),
+    reference_audios: z.array(z.string()).optional().describe("Optional reference audio URLs for seed-audio-1.5"),
+    callback_url: z.string().optional().describe("Optional HTTPS callback URL for async audio tasks"),
+    wait: z.boolean().default(false).describe("For async models: poll until completed if true"),
+    save_to_path: z.string().optional().describe("Optional local .mp3/.wav/.pcm file path to save output"),
+    base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`),
+  },
+  async (args) => {
+    const result = await submitAudioTask({
+      model: args.model,
+      text: args.text,
+      voiceId: args.voice_id,
+      referenceImages: args.reference_images,
+      referenceVideos: args.reference_videos,
+      referenceAudios: args.reference_audios,
+      callbackUrl: args.callback_url,
+      wait: args.wait,
+      saveToPath: args.save_to_path,
+      baseUrl: args.base_url,
+    });
+    return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+  }
+);
+
+server.tool(
+  "get_audio_task",
+  "Query status and download an existing async lxmone.xyz audio task (seed-audio-1.5 / seed-tts-3.0) without re-billing. Requires LXMONE_API_KEY.",
+  {
+    task_id: z.string().min(1).describe("The task_id returned by generate_audio"),
+    save_to_path: z.string().optional().describe("Optional local .mp3 path to download once completed"),
+    base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`),
+  },
+  async ({ task_id, save_to_path, base_url }) => {
+    const taskData = await queryAudioTask(task_id, base_url);
+    const status = String(taskData.status || "").toLowerCase();
+    const audioUrl = extractAudioUrl(taskData);
+    let savedPath: string | undefined;
+    if ((status === "completed" || status === "succeeded") && save_to_path) {
+      savedPath = await downloadAudioToFile(task_id, save_to_path, audioUrl, base_url);
+    }
+    return {
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify({ task_id, status: taskData.status || "unknown", audio_url: audioUrl, saved_path: savedPath, raw: taskData }, null, 2),
+        },
+      ],
+    };
+  }
+);
+
+server.tool(
+  "generate_music",
+  "Generate full AI music synchronously via lxmone.xyz (minimax-music-3 or suno-v5.5 over /v1/chat/completions, 600s timeout, ZERO auto-retry to avoid double billing). Requires LXMONE_API_KEY.",
+  {
+    model: z.enum(["minimax-music-3", "suno-v5.5"]).default("suno-v5.5").describe("Music generation model ID"),
+    prompt: z.string().min(1).describe("Style prompt or lyrics"),
+    instrumental: z.boolean().optional().describe("Instrumental-only mode if supported"),
+    tags: z.string().optional().describe("Optional style tags (suno-v5.5)"),
+    title: z.string().optional().describe("Optional track title (suno-v5.5)"),
+    base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`),
+  },
+  async (args) => {
+    const result = await generateMusic({
+      model: args.model,
+      prompt: args.prompt,
+      instrumental: args.instrumental,
+      tags: args.tags,
+      title: args.title,
+      baseUrl: args.base_url,
+    });
+    return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
   }
 );
 

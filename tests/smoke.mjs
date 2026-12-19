@@ -71,13 +71,16 @@ function runSmokeTest() {
         const toolsRes = await sendRequest(2, "tools/list", {});
         const toolNames = (toolsRes.result?.tools || []).map((t) => t.name).sort();
         assert.deepEqual(toolNames, [
+          "generate_audio",
           "generate_image",
+          "generate_music",
           "generate_video",
+          "get_audio_task",
           "get_video_task",
           "list_multimodal_models",
           "recommend_video_workflow",
         ]);
-        console.log("[PASS] tools/list -> 5 tools:", toolNames.join(", "));
+        console.log("[PASS] tools/list -> 8 tools:", toolNames.join(", "));
 
         const listRes = await sendRequest(3, "tools/call", {
           name: "list_multimodal_models",
@@ -85,9 +88,17 @@ function runSmokeTest() {
         });
         const listPayload = JSON.parse(listRes.result.content[0].text);
         assert.ok(listPayload.count > 10, `Expected >10 live video models, got ${listPayload.count}`);
-        console.log(`[PASS] list_multimodal_models -> ${listPayload.count} live video models from lxmone.xyz`);
+        console.log(`[PASS] list_multimodal_models (video) -> ${listPayload.count} live models`);
 
-        const recRes = await sendRequest(4, "tools/call", {
+        const audioRes = await sendRequest(4, "tools/call", {
+          name: "list_multimodal_models",
+          arguments: { purpose: "audio" },
+        });
+        const audioPayload = JSON.parse(audioRes.result.content[0].text);
+        assert.ok(audioPayload.count >= 5, `Expected >=5 live audio models, got ${audioPayload.count}`);
+        console.log(`[PASS] list_multimodal_models (audio) -> ${audioPayload.count} live models`);
+
+        const recRes = await sendRequest(5, "tools/call", {
           name: "recommend_video_workflow",
           arguments: {
             use_case: "vertical short drama with dialogue and synced audio",
@@ -98,6 +109,35 @@ function runSmokeTest() {
         const recPayload = JSON.parse(recRes.result.content[0].text);
         assert.equal(recPayload.recommended_model, "minimax-h3-8s");
         console.log("[PASS] recommend_video_workflow ->", recPayload.recommended_model);
+
+        const client = await import("../dist/client.js");
+        const wav = client.pcmL16ToWav(Buffer.alloc(4800), 24000);
+        assert.equal(wav.subarray(0, 4).toString("ascii"), "RIFF");
+        assert.equal(wav.subarray(8, 12).toString("ascii"), "WAVE");
+        assert.equal(wav.length, 4844);
+        const grokReq = await client.buildVideoRequest({
+          model: "grok-imagine-video-1.5",
+          prompt: "test shot",
+          duration: 1,
+          aspectRatio: "16:9",
+          resolution: "480p",
+        });
+        assert.equal(grokReq.endpoint, "/videos");
+        assert.equal(grokReq.payload.duration, 1);
+        const ttsReq = client.buildAudioRequest({ model: "gemini-3.8-flash-tts", text: "Hello", voiceId: "Kore" });
+        assert.equal(ttsReq.mode, "gemini_tts");
+        assert.equal(ttsReq.path, "/v1beta/models/gemini-3.8-flash-tts:generateContent");
+        const seedAudioReq = client.buildAudioRequest({ model: "seed-audio-1.5", text: "Dubbing" });
+        assert.equal(seedAudioReq.mode, "async");
+        assert.equal(seedAudioReq.path, "/audio/generations");
+        const musicReq = client.buildMusicRequest({ model: "suno-v5.5", prompt: "Upbeat synth", instrumental: true, title: "Neon" });
+        assert.equal(musicReq.make_instrumental, true);
+        assert.equal(musicReq.title, "Neon");
+        await assert.rejects(
+          () => client.buildVideoRequest({ model: "kling-4.5", prompt: "x", referenceImages: ["data:image/png;base64,AAAA"] }),
+          /HTTPS URLs/i
+        );
+        console.log("[PASS] unit builders (WAV, grok Protocol A 1s, audio/TTS/music, URL-only guard)");
 
         child.kill();
         resolve();

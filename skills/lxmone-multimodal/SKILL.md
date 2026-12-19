@@ -20,6 +20,7 @@ Run `scripts/lxmone_cli.mjs` with Node.js 18+:
 ```bash
 node scripts/lxmone_cli.mjs models --purpose video
 node scripts/lxmone_cli.mjs models --purpose image
+node scripts/lxmone_cli.mjs models --purpose audio
 ```
 
 ### 2. Generate a Video (Seedance 2.5 / Wan 3.0 / MiniMax H3)
@@ -54,6 +55,14 @@ node scripts/lxmone_cli.mjs image \
   --prompt "Three-view character turnaround sheet, cinematic studio lighting" \
   --size 1536x1024 \
   --out ./character.png
+```
+
+### 5. Generate Audio / TTS / AI Music
+```bash
+node scripts/lxmone_cli.mjs audio --model seed-tts-3.0 --text "Welcome to lxmone.xyz"
+node scripts/lxmone_cli.mjs audio-task --id <task_id> --out ./tts.mp3
+node scripts/lxmone_cli.mjs audio --model gemini-3.8-flash-tts --text "Hello world" --voice Kore --out ./tts.pcm
+node scripts/lxmone_cli.mjs music --model suno-v5.5 --prompt "Ambient cinematic synthwave" --title "Horizon"
 ```
 
 ## Model Selection Quick Rules
