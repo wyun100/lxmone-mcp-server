@@ -15,27 +15,26 @@ var GROK_VIDEO_MODELS = /* @__PURE__ */ new Set([
   "grok-imagine-video-1.5-lite",
   "grok-imagine-video-1.5\uFF08\u6309\u6B21\uFF09"
 ]);
-var MEGABY_MODELS = /* @__PURE__ */ new Set(["kling-4.0", "seedance2.5d"]);
+var MEGABY_MODELS = /* @__PURE__ */ new Set(["seedance2.5d"]);
 var URL_ONLY_SEEDANCE_MODELS = /* @__PURE__ */ new Set([
   "sd2.0-fast",
   "seedance2.0-fast",
   "seedance2.0-933"
 ]);
 var URL_ONLY_REFERENCE_MODELS = /* @__PURE__ */ new Set([
-  "kling-4.0",
-  "kling-4.5",
+  "kling-4.0-flash",
+  "kling-4.5-preview",
   "kling-video-v4",
   "pixverse-v7",
   "happywan",
-  "happywan-fixed",
+  "happywan-prime",
+  "happywan-prime-fixed",
   "muse2-video",
   "muse2-video-c",
   "wan3.0-fixed",
   "wan3-720",
-  "minimax-h3",
   "seedance2.5-1",
   "seedance2.5-w",
-  "wan-3.0",
   "seedance2.5v",
   "seedance2.5-480p-w",
   "seedance2.5-720p-w",
@@ -107,22 +106,58 @@ var FALLBACK_MODELS = [
     capabilities: { resolutions: ["720p"], fixed_seconds: [30], reference_images: true }
   },
   {
-    name: "gpt-image-2",
+    name: "gpt-image-2.6",
     purpose: "image",
     family: "gpt-image",
     protocol_id: "openai-images",
     available: true,
-    description: "GPT Image 2 text-to-image & multi-image editing",
+    description: "GPT Image 2.6 text-to-image & multi-image editing (1K/2K/4K)",
     capabilities: { reference_images: true }
   },
   {
-    name: "seedream-5.0-pro",
+    name: "gpt-image-2.6-flare",
+    purpose: "image",
+    family: "gpt-image",
+    protocol_id: "openai-images",
+    available: true,
+    description: "GPT Image 2.6 Flare fast OpenAI-compatible image generation & editing",
+    capabilities: { reference_images: true }
+  },
+  {
+    name: "seedream-5.5",
     purpose: "image",
     family: "seedream",
     protocol_id: "openai-images",
     available: true,
-    description: "Seedream 5.0 Pro image generation & reference editing",
+    description: "Seedream 5.5 image generation & up to 9-image reference fusion",
     capabilities: { reference_images: true }
+  },
+  {
+    name: "nano-banana-3",
+    purpose: "image",
+    family: "nano-banana",
+    protocol_id: "openai-images",
+    available: true,
+    description: "Nano Banana 3 1K/2K/4K image generation & editing",
+    capabilities: { reference_images: true }
+  },
+  {
+    name: "seedance2.5h",
+    purpose: "video",
+    family: "seedance",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Seedance 2.5 High-Definition (480p/720p/1080p/4K, 4-30s, multi-reference)",
+    capabilities: { resolutions: ["480p", "720p", "1080p", "4K"], min_seconds: 4, max_seconds: 30, audio_output: true, reference_images: true }
+  },
+  {
+    name: "seedance-2.5-flash",
+    purpose: "video",
+    family: "seedance",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Seedance 2.5 Flash fast multimodal video generation",
+    capabilities: { resolutions: ["480p", "720p", "1080p"], min_seconds: 4, max_seconds: 15, audio_output: true, reference_images: true }
   },
   {
     name: "gemini-omni-1.2-flash",
@@ -148,26 +183,35 @@ var FALLBACK_MODELS = [
     family: "wan",
     protocol_id: "async-video-videos",
     available: true,
-    description: "Happy Wan per-second video (480p/720p/1080p, 4-45s, URL references)",
+    description: "Happy Wan per-second video (480p/720p/1080p, 4-45s, up to 70 URL references)",
     capabilities: { resolutions: ["480p", "720p", "1080p"], min_seconds: 4, max_seconds: 45, reference_images: true, reference_videos: true, reference_audios: true }
   },
   {
-    name: "happywan-fixed",
+    name: "happywan-prime-fixed",
     purpose: "video",
     family: "wan",
     protocol_id: "async-video-videos",
     available: true,
-    description: "Happy Wan flat-rate video (480p/720p/1080p, 4-45s, URL references)",
-    capabilities: { resolutions: ["480p", "720p", "1080p"], min_seconds: 4, max_seconds: 45, reference_images: true, reference_audios: true }
+    description: "Happy Wan Prime flat-rate video (480p/720p/1080p, 4-45s, URL references)",
+    capabilities: { resolutions: ["480p", "720p", "1080p"], min_seconds: 4, max_seconds: 45, reference_images: true, reference_videos: true, reference_audios: true }
   },
   {
-    name: "kling-4.5",
+    name: "kling-4.5-preview",
     purpose: "video",
     family: "kling",
     protocol_id: "async-video-videos",
     available: true,
-    description: "Kling 4.5 flat-rate video (480p/1080p, 4-45s, URL references, native audio)",
-    capabilities: { resolutions: ["480p", "1080p"], min_seconds: 4, max_seconds: 45, reference_images: true, audio_output: true }
+    description: "Kling 4.5 Preview per-second video (480p/1080p, 10-45s, up to 2 public HTTPS first/last frames)",
+    capabilities: { resolutions: ["480p", "1080p"], min_seconds: 10, max_seconds: 45, reference_images: true }
+  },
+  {
+    name: "kling-4.0-flash",
+    purpose: "video",
+    family: "kling",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Kling 4.0 Flash fast video generation (URL references)",
+    capabilities: { resolutions: ["720p", "1080p"], min_seconds: 5, max_seconds: 15, reference_images: true }
   },
   {
     name: "pixverse-v7",
@@ -276,6 +320,106 @@ var FALLBACK_MODELS = [
   }
 ];
 var catalogCache = /* @__PURE__ */ new Map();
+var pricingCache = /* @__PURE__ */ new Map();
+function roundUsd(value) {
+  return Math.round(value * 1e4) / 1e4;
+}
+function pricingUrlFromBase(baseUrl) {
+  try {
+    const parsed = new URL(normalizeBaseUrl(baseUrl));
+    return `${parsed.origin}/api/v1/model-plaza`;
+  } catch {
+    return "https://lxmone.xyz/api/v1/model-plaza";
+  }
+}
+async function fetchModelPricing(baseUrl, forceRefresh = false) {
+  const url = pricingUrlFromBase(baseUrl);
+  const now = Date.now();
+  const cached = pricingCache.get(url);
+  if (!forceRefresh && cached && now - cached.ts < CATALOG_CACHE_TTL_MS) {
+    return cached.models;
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8e3);
+  try {
+    const resp = await fetch(url, {
+      headers: { Accept: "application/json", "Accept-Language": "en-US,en;q=0.9" },
+      signal: controller.signal
+    });
+    if (!resp.ok) {
+      throw new Error(`Model pricing endpoint returned HTTP ${resp.status}`);
+    }
+    const body = await resp.json();
+    const data = body && typeof body.data === "object" && body.data !== null ? body.data : body;
+    const rateScale = typeof data.international_rate_multiplier === "number" && data.international_rate_multiplier > 0 ? data.international_rate_multiplier : 1.5;
+    const groups = Array.isArray(data.groups) ? data.groups : [];
+    const seen = /* @__PURE__ */ new Set();
+    const out = [];
+    for (const grp of groups) {
+      const models = Array.isArray(grp.models) ? grp.models : [];
+      for (const m of models) {
+        const name = typeof m.name === "string" ? m.name.trim() : "";
+        if (!name || seen.has(name)) continue;
+        seen.add(name);
+        const vendor = typeof m.vendor === "string" ? m.vendor : "";
+        const purposes = Array.isArray(m.purposes) ? m.purposes.filter((p) => typeof p === "string") : [];
+        const descEn = typeof m.description_en === "string" ? m.description_en.trim() : "";
+        const rawDesc = typeof m.description === "string" ? m.description.trim() : "";
+        const safeDesc = descEn || (!/[¥￥\u4e00-\u9fff]/.test(rawDesc) ? rawDesc : "");
+        const pricingObj = m.pricing && typeof m.pricing === "object" ? m.pricing : {};
+        const billingMode = typeof pricingObj.billing_mode === "string" ? pricingObj.billing_mode : "unknown";
+        const videoTiers = Array.isArray(m.video_price_tiers) ? m.video_price_tiers : [];
+        const intervals = Array.isArray(pricingObj.intervals) ? pricingObj.intervals : [];
+        let usdPricing = null;
+        if (billingMode === "video" && videoTiers.length > 0) {
+          const tiers = videoTiers.filter((t) => typeof t.resolution === "string" && typeof t.price === "number" && t.price > 0).map((t) => ({ resolution: String(t.resolution), usd: roundUsd(Number(t.price) * rateScale) }));
+          if (tiers.length > 0) {
+            usdPricing = { unit: "per_second", tiers };
+          }
+        }
+        if (!usdPricing && intervals.length > 0) {
+          const pricedIntervals = intervals.filter((i) => typeof i.per_request_price === "number" && Number(i.per_request_price) > 0).map((i) => ({
+            tier: typeof i.tier_label === "string" && i.tier_label ? i.tier_label : "default",
+            usd: roundUsd(Number(i.per_request_price) * rateScale)
+          }));
+          if (pricedIntervals.length > 0) {
+            usdPricing = {
+              unit: billingMode === "image" ? "per_image" : "per_request",
+              tiers: pricedIntervals
+            };
+          }
+        }
+        if (!usdPricing && typeof pricingObj.per_request_price === "number" && pricingObj.per_request_price > 0) {
+          usdPricing = {
+            unit: billingMode === "image" ? "per_image" : "per_request",
+            usd: roundUsd(Number(pricingObj.per_request_price) * rateScale)
+          };
+        }
+        if (!usdPricing && (typeof pricingObj.input_price === "number" || typeof pricingObj.output_price === "number")) {
+          usdPricing = {
+            unit: "per_1m_tokens",
+            input_usd: typeof pricingObj.input_price === "number" ? roundUsd(Number(pricingObj.input_price) * 1e6 * rateScale) : void 0,
+            output_usd: typeof pricingObj.output_price === "number" ? roundUsd(Number(pricingObj.output_price) * 1e6 * rateScale) : void 0
+          };
+        }
+        if (usdPricing) {
+          out.push({
+            name,
+            vendor,
+            purposes,
+            billing_mode: billingMode,
+            description: safeDesc,
+            usd_pricing: usdPricing
+          });
+        }
+      }
+    }
+    pricingCache.set(url, { ts: now, models: out });
+    return out;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 function normalizeBaseUrl(baseUrl) {
   const raw = (baseUrl || process.env.LXMONE_BASE_URL || DEFAULT_BASE_URL).trim().replace(/\/+$/, "");
   return raw || DEFAULT_BASE_URL;
@@ -502,7 +646,7 @@ async function buildVideoRequest(opts) {
     );
   }
   const endpoint = protocolId === "async-video-generations" ? "/videos/generations" : "/videos";
-  const useSeconds = H3_TIER_MODELS.has(lower) || ["seedance2.5h", "seedance2.5v", "seedance2.5n", "omni-flash-720p"].includes(lower);
+  const useSeconds = H3_TIER_MODELS.has(lower) || ["seedance2.5h", "seedance2.5v", "seedance2.5n", "omni-flash-720p", "happywan", "happywan-prime", "happywan-prime-fixed"].includes(lower);
   const durationKey = useSeconds ? "seconds" : protocolId === "async-video-generations" ? "duration_seconds" : "duration";
   const payload = {
     model: name,
@@ -721,7 +865,7 @@ async function generateOrEditImage(opts) {
           mime = dl.headers.get("content-type") || "image/png";
         } else {
           const buf = await readFile(src);
-          bytes = new Uint8Array(buf);
+          bytes = Uint8Array.from(buf);
           mime = guessImageMime(src);
         }
         form.append(fieldName, new Blob([bytes], { type: mime }), `source_${i + 1}.png`);
@@ -1017,6 +1161,8 @@ async function generateMusic(opts) {
 
 export {
   DEFAULT_BASE_URL,
+  pricingUrlFromBase,
+  fetchModelPricing,
   normalizeBaseUrl,
   catalogUrlFromBase,
   resolveApiKey,

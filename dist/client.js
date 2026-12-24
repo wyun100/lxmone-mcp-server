@@ -10,6 +10,7 @@ import {
   extractTaskId,
   extractVideoUrl,
   fetchModelCatalog,
+  fetchModelPricing,
   findCatalogEntry,
   generateGeminiTts,
   generateMusic,
@@ -17,12 +18,13 @@ import {
   normalizeBaseUrl,
   originFromBaseUrl,
   pcmL16ToWav,
+  pricingUrlFromBase,
   queryAudioTask,
   queryVideoTask,
   resolveApiKey,
   submitAudioTask,
   submitVideoTask
-} from "./chunk-UTRNLCHS.js";
+} from "./chunk-JZYUCKKX.js";
 export {
   DEFAULT_BASE_URL,
   buildAudioRequest,
@@ -35,6 +37,7 @@ export {
   extractTaskId,
   extractVideoUrl,
   fetchModelCatalog,
+  fetchModelPricing,
   findCatalogEntry,
   generateGeminiTts,
   generateMusic,
@@ -42,6 +45,7 @@ export {
   normalizeBaseUrl,
   originFromBaseUrl,
   pcmL16ToWav,
+  pricingUrlFromBase,
   queryAudioTask,
   queryVideoTask,
   resolveApiKey,

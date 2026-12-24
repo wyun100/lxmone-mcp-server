@@ -1,16 +1,16 @@
 ---
 name: lxmone-multimodal
-description: Generate AI videos (Seedance 2.5, Wan 3.0, MiniMax H3) and images (GPT Image 2, Seedream 5.0 Pro, Nano Banana) via the unified lxmone.xyz multimodal API gateway with live catalog discovery. Use when the user asks to generate/edit images or videos, list available multimodal models, or check video task progress using lxmone.xyz.
+description: Generate AI videos (Seedance 2.5, Wan 3.0, MiniMax H3, Kling 4.5 Preview, PixVerse v7, HappyWan), images (GPT-Image-2.6, Seedream 5.5, Nano Banana 3), and audio/music (Suno v5.5, Seed TTS 3.0, Gemini 3.8 TTS) via the unified lxmone.xyz multimodal API gateway with live catalog & USD pricing discovery.
 ---
 
-# lxmone.xyz Multimodal Video & Image Skill
+# lxmone.xyz Multimodal Video, Image & Audio Skill
 
-This skill enables any Agent (Claude Code, Cursor, Codex, OpenCode, Windsurf, Antigravity) to call **80+ multimodal video and image models** through a single OpenAI-compatible gateway: **[https://lxmone.xyz/](https://lxmone.xyz/)** (万有引力 API).
+This skill enables any Agent (Claude Code, Cursor, Codex, OpenCode, Windsurf, Antigravity) to call **99+ live multimodal video, image, and audio models** through a single OpenAI-compatible gateway: **[https://lxmone.xyz/](https://lxmone.xyz/)** (WanYou API).
 
 ## Prerequisites
 
-1. Create an account and get an API key (`sk-...`) at **[https://lxmone.xyz/register](https://lxmone.xyz/register)** (Pay-as-you-go via Alipay CNY or USDT/USDC USD, no monthly subscription · API docs: [https://lxmone.xyz/docs/](https://lxmone.xyz/docs/)).
-2. Export `LXMONE_API_KEY="sk-..."` in your shell environment. (Listing models requires no API key.)
+1. Create an account and get an API key (`sk-...`) at **[https://lxmone.xyz/register](https://lxmone.xyz/register)** (Pay-as-you-go with no monthly subscription · API docs: [https://lxmone.xyz/docs/](https://lxmone.xyz/docs/)).
+2. Export `LXMONE_API_KEY="sk-..."` in your shell environment. (Listing models and checking USD pricing require no API key.)
 
 ## Zero-Dependency CLI Helper
 
@@ -23,12 +23,12 @@ node scripts/lxmone_cli.mjs models --purpose image
 node scripts/lxmone_cli.mjs models --purpose audio
 ```
 
-### 2. Generate a Video (Seedance 2.5 / Wan 3.0 / MiniMax H3)
+### 2. Generate a Video (Seedance 2.5 / Wan 3.0 / MiniMax H3 / PixVerse v7 / HappyWan)
 ```bash
 # Reference-to-video with local image (auto-encodes base64 + @image1 tag)
 node scripts/lxmone_cli.mjs video \
   --model seedance2.5-720s \
-  --prompt "镜头缓慢推进，保持角色外观与光影一致" \
+  --prompt "Slow dolly-in keeping protagonist identity and lighting consistent" \
   --aspect 9:16 \
   --duration 8 \
   --ref ./character.png \
@@ -48,10 +48,10 @@ node scripts/lxmone_cli.mjs video \
 node scripts/lxmone_cli.mjs task --id <task_id> --out ./shot1.mp4
 ```
 
-### 4. Generate or Edit an Image (GPT Image 2 / Seedream 5.0 Pro)
+### 4. Generate or Edit an Image (GPT-Image-2.6 / Seedream 5.5 / Nano Banana 3)
 ```bash
 node scripts/lxmone_cli.mjs image \
-  --model gpt-image-2 \
+  --model gpt-image-2.6 \
   --prompt "Three-view character turnaround sheet, cinematic studio lighting" \
   --size 1536x1024 \
   --out ./character.png
@@ -67,9 +67,8 @@ node scripts/lxmone_cli.mjs music --model suno-v5.5 --prompt "Ambient cinematic 
 
 ## Model Selection Quick Rules
 
-- **Character & costume consistency (with reference image):** `seedance2.5-720s` (or `seedance2.5-480s` for fast preview). Requires at least 1 reference image/video.
-- **Pure text-to-video or strong camera/action dynamics:** `wan3.0-video`.
+- **Character & costume consistency (with reference image):** `seedance2.5-720s` or `seedance2.5h` (up to 4K); `seedance2.5-480s` for fast preview.
+- **Pure text-to-video, dynamic action, or 30s flat-rate clips:** `wan3.0-video` / `wan3.0-fixed`.
+- **Long single takes (30s–60s):** `pixverse-v7` (up to 60s, 2K + audio), `happywan` / `happywan-prime-fixed` (up to 45s, up to 70 URL refs), `kling-4.5-preview` (10–45s, 480p/1080p).
 - **Native dialogue, lip-sync, sound effects, or first/last frame transition:** `minimax-h3-8s` / `minimax-h3-15s` / `minimax-h3-30s`.
-- **Keyframes & multi-image editing:** `gpt-image-2`, `seedream-5.0-pro`.
-
-> Need a visual infinite-canvas workspace for multi-shot short dramas? See **[万有影力 (https://wyyl.pro/)](https://wyyl.pro/)**.
+- **Keyframes & multi-image editing:** `gpt-image-2.6`, `gpt-image-2.6-flare`, `seedream-5.5` (up to 9 refs), `nano-banana-3`.

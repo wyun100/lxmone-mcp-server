@@ -61,26 +61,36 @@ function runSmokeTest() {
         const initRes = await sendRequest(1, "initialize", {
           protocolVersion: "2024-11-05",
           capabilities: {},
-          clientInfo: { name: "smoke-test", version: "0.1.0" },
+          clientInfo: { name: "smoke-test", version: "0.3.0" },
         });
         assert.equal(initRes.result?.serverInfo?.name, "lxmone-mcp-server");
+        assert.equal(initRes.result?.serverInfo?.version, "0.3.0");
         console.log("[PASS] initialize ->", initRes.result.serverInfo);
 
         sendNotification("notifications/initialized");
 
         const toolsRes = await sendRequest(2, "tools/list", {});
-        const toolNames = (toolsRes.result?.tools || []).map((t) => t.name).sort();
+        const tools = toolsRes.result?.tools || [];
+        const toolNames = tools.map((t) => t.name).sort();
         assert.deepEqual(toolNames, [
           "generate_audio",
           "generate_image",
           "generate_music",
           "generate_video",
           "get_audio_task",
+          "get_model_pricing",
           "get_video_task",
           "list_multimodal_models",
           "recommend_video_workflow",
         ]);
-        console.log("[PASS] tools/list -> 8 tools:", toolNames.join(", "));
+        for (const t of tools) {
+          assert.ok(t.annotations && typeof t.annotations.readOnlyHint === "boolean", `Missing annotations on ${t.name}`);
+          const desc = JSON.stringify(t);
+          assert.ok(!/\bhappywan-fixed\b/i.test(desc), `Offline happywan-fixed leaked in ${t.name}`);
+          assert.ok(!/\bkling-4\.0\b(?!-flash)/i.test(desc), `Offline kling-4.0 leaked in ${t.name}`);
+          assert.ok(!/\bclaude\s*3\.0\b/i.test(desc), `Retired Claude 3.0 leaked in ${t.name}`);
+        }
+        console.log("[PASS] tools/list -> 9 annotated tools:", toolNames.join(", "));
 
         const listRes = await sendRequest(3, "tools/call", {
           name: "list_multimodal_models",
@@ -98,7 +108,19 @@ function runSmokeTest() {
         assert.ok(audioPayload.count >= 5, `Expected >=5 live audio models, got ${audioPayload.count}`);
         console.log(`[PASS] list_multimodal_models (audio) -> ${audioPayload.count} live models`);
 
-        const recRes = await sendRequest(5, "tools/call", {
+        const pricingRes = await sendRequest(5, "tools/call", {
+          name: "get_model_pricing",
+          arguments: { purpose: "video", family: "seedance" },
+        });
+        const pricingText = pricingRes.result.content[0].text;
+        assert.ok(!/[¥￥]/.test(pricingText), "Currency symbol leak in get_model_pricing");
+        assert.ok(!/multiplier|1\.5x/i.test(pricingText), "Internal multiplier wording leak in get_model_pricing");
+        const pricingPayload = JSON.parse(pricingText);
+        assert.equal(pricingPayload.currency, "USD");
+        assert.ok(pricingPayload.count >= 1, `Expected >=1 priced Seedance models, got ${pricingPayload.count}`);
+        console.log(`[PASS] get_model_pricing (video/seedance) -> ${pricingPayload.count} priced models in USD`);
+
+        const recRes = await sendRequest(6, "tools/call", {
           name: "recommend_video_workflow",
           arguments: {
             use_case: "vertical short drama with dialogue and synced audio",
@@ -124,6 +146,14 @@ function runSmokeTest() {
         });
         assert.equal(grokReq.endpoint, "/videos");
         assert.equal(grokReq.payload.duration, 1);
+        const happyReq = await client.buildVideoRequest({
+          model: "happywan",
+          prompt: "long take",
+          duration: 30,
+          aspectRatio: "16:9",
+          resolution: "720p",
+        });
+        assert.equal(happyReq.payload.seconds, 30);
         const ttsReq = client.buildAudioRequest({ model: "gemini-3.8-flash-tts", text: "Hello", voiceId: "Kore" });
         assert.equal(ttsReq.mode, "gemini_tts");
         assert.equal(ttsReq.path, "/v1beta/models/gemini-3.8-flash-tts:generateContent");
@@ -134,10 +164,10 @@ function runSmokeTest() {
         assert.equal(musicReq.make_instrumental, true);
         assert.equal(musicReq.title, "Neon");
         await assert.rejects(
-          () => client.buildVideoRequest({ model: "kling-4.5", prompt: "x", referenceImages: ["data:image/png;base64,AAAA"] }),
+          () => client.buildVideoRequest({ model: "kling-4.5-preview", prompt: "x", referenceImages: ["data:image/png;base64,AAAA"] }),
           /HTTPS URLs/i
         );
-        console.log("[PASS] unit builders (WAV, grok Protocol A 1s, audio/TTS/music, URL-only guard)");
+        console.log("[PASS] unit builders (WAV, grok Protocol A 1s, happywan seconds, audio/TTS/music, URL-only guard)");
 
         child.kill();
         resolve();

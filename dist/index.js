@@ -6,13 +6,14 @@ import {
   extractAudioUrl,
   extractVideoUrl,
   fetchModelCatalog,
+  fetchModelPricing,
   generateMusic,
   generateOrEditImage,
   queryAudioTask,
   queryVideoTask,
   submitAudioTask,
   submitVideoTask
-} from "./chunk-UTRNLCHS.js";
+} from "./chunk-JZYUCKKX.js";
 
 // src/index.ts
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -20,15 +21,24 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 var server = new McpServer({
   name: "lxmone-mcp-server",
-  version: "0.2.0"
+  version: "0.3.0"
 });
-server.tool(
+server.registerTool(
   "list_multimodal_models",
-  "List live available AI video, image, audio, and LLM models from lxmone.xyz (no API key required). Use this before choosing a model ID.",
   {
-    purpose: z.enum(["video", "image", "audio", "language", "all"]).default("video").describe("Filter models by purpose: video, image, audio, language, or all"),
-    family: z.string().optional().describe("Optional model family substring filter, e.g. 'seedance', 'wan', 'minimax', 'kling', 'gpt-image'"),
-    base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+    title: "List Live Multimodal Models",
+    description: "Discover currently online AI video, image, audio, and LLM model IDs and technical capabilities (resolutions, duration ranges, protocols) from lxmone.xyz. No API key required. Use this for model availability and parameter capabilities; use get_model_pricing for USD costs.",
+    inputSchema: {
+      purpose: z.enum(["video", "image", "audio", "language", "all"]).default("video").describe("Filter live models by modality: video, image, audio, language, or all"),
+      family: z.string().optional().describe("Optional substring filter on model name/family, e.g. 'seedance', 'wan', 'minimax', 'kling', 'pixverse', 'happywan', 'seedream', 'gpt-image'"),
+      base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true
+    }
   },
   async ({ purpose, family, base_url }) => {
     let models = await fetchModelCatalog(base_url, true);
@@ -38,7 +48,7 @@ server.tool(
     if (family && family.trim()) {
       const needle = family.trim().toLowerCase();
       models = models.filter(
-        (m) => m.name.toLowerCase().includes(needle) || (m.family || "").toLowerCase().includes(needle) || (m.description || "").toLowerCase().includes(needle)
+        (m) => m.name.toLowerCase().includes(needle) || (m.family || "").toLowerCase().includes(needle) || (m.description_en || m.description || "").toLowerCase().includes(needle)
       );
     }
     const summary = models.map((m) => ({
@@ -48,7 +58,7 @@ server.tool(
       protocol_id: m.protocol_id || "",
       resolutions: m.capabilities?.resolutions || [],
       duration_range: m.capabilities?.fixed_seconds?.length ? `${m.capabilities.fixed_seconds.join("/")}s` : m.capabilities?.min_seconds || m.capabilities?.max_seconds ? `${m.capabilities.min_seconds ?? ""}-${m.capabilities.max_seconds ?? ""}s` : "",
-      description: m.description || ""
+      description: m.description_en || m.description || ""
     }));
     return {
       content: [
@@ -69,22 +79,88 @@ server.tool(
     };
   }
 );
-server.tool(
-  "generate_video",
-  "Submit an AI video generation task to lxmone.xyz (Seedance 2.5, Wan 3.0, MiniMax H3, Kling 4.0, Grok Imagine Video). Automatically adapts protocol payloads, encodes local image files to base64, and injects @image1 tags for Seedance 2.5. Requires LXMONE_API_KEY.",
+server.registerTool(
+  "get_model_pricing",
   {
-    model: z.string().default("seedance2.5-720s").describe("Model ID from list_multimodal_models (e.g. seedance2.5-720s, wan3.0-video, minimax-h3-8s, kling-4.0)"),
-    prompt: z.string().min(1).describe("Detailed scene, character motion, camera movement, and lighting prompt"),
-    duration: z.number().int().min(1).max(60).default(8).describe("Target duration in seconds (1-60 depending on model)"),
-    aspect_ratio: z.enum(["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]).default("9:16").describe("Output aspect ratio"),
-    resolution: z.enum(["360p", "480p", "720p", "1080p", "2K", "4K"]).default("720p").describe("Output resolution"),
-    reference_images: z.array(z.string()).optional().describe("Optional array of local image file paths or public HTTPS image URLs"),
-    reference_videos: z.array(z.string()).optional().describe("Optional array of public HTTPS reference video URLs"),
-    reference_audios: z.array(z.string()).optional().describe("Optional array of public HTTPS reference audio URLs"),
-    last_frame_image: z.string().optional().describe("Optional end-frame image path or URL (supported by minimax-h3-8s first/last frame transition)"),
-    wait: z.boolean().default(false).describe("If false (recommended for fast MCP response), returns task_id immediately; if true, polls until completed"),
-    save_to_path: z.string().optional().describe("Optional local .mp4 file path to download the finished video when wait=true"),
-    base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+    title: "Get Live USD Model Pricing",
+    description: "Retrieve live pay-as-you-go USD pricing (per-second, flat per-clip, per-image, or per-1M tokens) for models on lxmone.xyz. No API key required. Use this before generating media to compare costs across Seedance 2.5, Wan 3.0, MiniMax H3, Kling 4.5, PixVerse v7, HappyWan, Seedream 5.5, and GPT-Image-2.6.",
+    inputSchema: {
+      purpose: z.enum(["video", "image", "audio", "language", "all"]).default("video").describe("Filter pricing by modality: video, image, audio, language, or all"),
+      family: z.string().optional().describe("Optional substring filter on model name or vendor, e.g. 'seedance', 'wan', 'minimax', 'kling', 'pixverse', 'seedream', 'gpt-image'"),
+      model: z.string().optional().describe("Optional exact model ID to fetch pricing for a single model"),
+      base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true
+    }
+  },
+  async ({ purpose, family, model, base_url }) => {
+    let items = await fetchModelPricing(base_url, true);
+    if (model && model.trim()) {
+      const exact = model.trim().toLowerCase();
+      items = items.filter((m) => m.name.toLowerCase() === exact);
+    } else {
+      if (purpose !== "all") {
+        items = items.filter((m) => m.purposes.includes(purpose));
+      }
+      if (family && family.trim()) {
+        const needle = family.trim().toLowerCase();
+        items = items.filter(
+          (m) => m.name.toLowerCase().includes(needle) || m.vendor.toLowerCase().includes(needle) || m.description.toLowerCase().includes(needle)
+        );
+      }
+    }
+    return {
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify(
+            {
+              source: "https://lxmone.xyz/model-plaza",
+              currency: "USD",
+              pay_as_you_go: true,
+              no_monthly_fee: true,
+              count: items.length,
+              models: items,
+              docs: "https://lxmone.xyz/docs/",
+              signup: "https://lxmone.xyz/register"
+            },
+            null,
+            2
+          )
+        }
+      ]
+    };
+  }
+);
+server.registerTool(
+  "generate_video",
+  {
+    title: "Generate AI Video Task",
+    description: "Submit a billable async AI video generation job to lxmone.xyz (Seedance 2.5, Wan 3.0, MiniMax H3, Kling 4.5 Preview, PixVerse v7, HappyWan, Grok Imagine 1.5). Automatically adapts Protocol A (/v1/videos) vs Protocol B (/v1/videos/generations), base64-encodes local reference images where supported, and injects Seedance 2.5 @image1 tags. Requires LXMONE_API_KEY. Prefer wait=false and poll via get_video_task.",
+    inputSchema: {
+      model: z.string().default("seedance2.5-720s").describe("Live video model ID from list_multimodal_models (e.g. seedance2.5-720s, seedance2.5h, wan3.0-video, wan3.0-fixed, minimax-h3-8s, kling-4.5-preview, pixverse-v7, happywan)"),
+      prompt: z.string().min(1).describe("Detailed scene, subject action, camera motion, and lighting prompt"),
+      duration: z.number().int().min(1).max(60).default(8).describe("Target clip duration in seconds (1-60 depending on model)"),
+      aspect_ratio: z.enum(["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]).default("9:16").describe("Output video aspect ratio"),
+      resolution: z.enum(["360p", "480p", "720p", "1080p", "2K", "4K"]).default("720p").describe("Target output resolution supported by the selected model"),
+      reference_images: z.array(z.string()).optional().describe("Optional local image paths (for base64-capable models) or public HTTPS image URLs"),
+      reference_videos: z.array(z.string()).optional().describe("Optional public HTTPS reference video URLs"),
+      reference_audios: z.array(z.string()).optional().describe("Optional public HTTPS reference audio URLs"),
+      last_frame_image: z.string().optional().describe("Optional end-frame image path or URL (supported by minimax-h3-8s first/last frame transition)"),
+      wait: z.boolean().default(false).describe("If false (recommended for responsive MCP calls), returns task_id immediately; if true, polls until finished"),
+      save_to_path: z.string().optional().describe("Optional local .mp4 file path to save the completed video when wait=true"),
+      base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true
+    }
   },
   async (args) => {
     const result = await submitVideoTask({
@@ -106,13 +182,22 @@ server.tool(
     };
   }
 );
-server.tool(
+server.registerTool(
   "get_video_task",
-  "Query the status and retrieve the video URL of an existing lxmone.xyz video task by task_id, with optional download to a local MP4 file. Requires LXMONE_API_KEY.",
   {
-    task_id: z.string().min(1).describe("The task_id returned by generate_video"),
-    save_to_path: z.string().optional().describe("Optional local .mp4 path to download the video once completed"),
-    base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+    title: "Query & Download Video Task",
+    description: "Poll the status and retrieve the output video URL of an existing lxmone.xyz video task by task_id without re-submitting or double-billing. Optionally downloads the finished MP4 to save_to_path. Requires LXMONE_API_KEY.",
+    inputSchema: {
+      task_id: z.string().min(1).describe("The task_id returned by generate_video"),
+      save_to_path: z.string().optional().describe("Optional local .mp4 path to download the video once completed"),
+      base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true
+    }
   },
   async ({ task_id, save_to_path, base_url }) => {
     const taskData = await queryVideoTask(task_id, base_url);
@@ -143,16 +228,25 @@ server.tool(
     };
   }
 );
-server.tool(
+server.registerTool(
   "generate_image",
-  "Generate a new image or edit 1-3 source images using GPT Image 2, Seedream 5.0 Pro, or Nano Banana via lxmone.xyz. Requires LXMONE_API_KEY.",
   {
-    model: z.string().default("gpt-image-2").describe("Image model ID (e.g. gpt-image-2, gpt-image-2.6, seedream-5.0-pro, gpt-image-2a, nana-banana-2.1)"),
-    prompt: z.string().min(1).describe("Image generation or editing instruction"),
-    size: z.string().default("1024x1024").describe("Target dimensions, e.g. 1024x1024, 1536x1024, 1024x1536"),
-    source_images: z.array(z.string()).optional().describe("Optional 1-3 local image paths or HTTPS URLs to trigger multi-image editing (/v1/images/edits)"),
-    save_to_path: z.string().optional().describe("Optional local .png/.jpg path to save the generated image"),
-    base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+    title: "Generate or Edit AI Image",
+    description: "Generate a new image (/v1/images/generations) or fuse/edit reference source images (/v1/images/edits) using GPT-Image-2.6, Seedream 5.5, Nano Banana 3, or Midjourney v8.2 on lxmone.xyz. Requires LXMONE_API_KEY.",
+    inputSchema: {
+      model: z.string().default("gpt-image-2.6").describe("Live image model ID (e.g. gpt-image-2.6, gpt-image-2.6-flare, seedream-5.5, nano-banana-3, Midjourney-v8.2)"),
+      prompt: z.string().min(1).describe("Image generation or multi-image editing instruction"),
+      size: z.string().default("1024x1024").describe("Target output dimensions, e.g. 1024x1024, 1536x1024, 1024x1536"),
+      source_images: z.array(z.string()).optional().describe("Optional local image paths or HTTPS URLs to trigger reference-guided editing (/v1/images/edits)"),
+      save_to_path: z.string().optional().describe("Optional local .png/.jpg file path to save the generated image"),
+      base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true
+    }
   },
   async (args) => {
     const result = await generateOrEditImage({
@@ -168,13 +262,22 @@ server.tool(
     };
   }
 );
-server.tool(
+server.registerTool(
   "recommend_video_workflow",
-  "Recommend the optimal lxmone.xyz model and parameter combination for a given creative use case (short drama character consistency, action shots, lip-sync dialogue, e-commerce product videos, or fast previewing).",
   {
-    use_case: z.string().min(1).describe("Describe your goal, e.g. 'vertical short drama consistent protagonist', 'dialogue with sound effects', 'e-commerce product showcase'"),
-    has_reference_images: z.boolean().default(true).describe("Whether you have local/URL reference images"),
-    budget_priority: z.enum(["quality", "balanced", "fast_cheap"]).default("balanced").describe("Priority between quality, balance, or fast low-cost preview")
+    title: "Recommend Video Model & Parameters",
+    description: "Get a deterministic offline recommendation for the best lxmone.xyz video model and parameter preset given a creative goal (short drama consistency, 30s-60s long single takes, dialogue/SFX, dynamic action, or low-cost preview). No API key required.",
+    inputSchema: {
+      use_case: z.string().min(1).describe("Creative goal, e.g. 'vertical short drama consistent protagonist', 'dialogue with sound effects', '45s long single take', 'e-commerce product showcase'"),
+      has_reference_images: z.boolean().default(true).describe("Whether you will pass local/URL reference images"),
+      budget_priority: z.enum(["quality", "balanced", "fast_cheap"]).default("balanced").describe("Trade-off between highest quality, balanced value, or lowest-cost preview")
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
+    }
   },
   async ({ use_case, has_reference_images, budget_priority }) => {
     const q = use_case.toLowerCase();
@@ -183,19 +286,26 @@ server.tool(
     let aspectRatio = "9:16";
     let duration = 8;
     if (!has_reference_images) {
-      recommendedModel = budget_priority === "fast_cheap" ? "wan3.0-video-s" : "wan3.0-video";
-      rationale = "Pure text-to-video works best with Wan 3.0 (Seedance 2.5 native-asset models require at least 1 reference image/video).";
-    } else if (/dialog|speak|voice|lip|sound|audio|对白|配音|口型|长镜头|15s|30s/.test(q)) {
-      recommendedModel = /15|30|long|长镜头/.test(q) ? "minimax-h3-15s" : "minimax-h3-8s";
-      rationale = "MiniMax H3 delivers native synchronized dialogue/SFX and supports first-frame + last-frame keyframe transitions on minimax-h3-8s.";
-      duration = recommendedModel === "minimax-h3-15s" ? 15 : 8;
+      recommendedModel = budget_priority === "fast_cheap" ? "minimax-h3-8s" : "wan3.0-video";
+      rationale = recommendedModel === "minimax-h3-8s" ? "MiniMax H3 8s offers flat-rate low-cost text-to-video with native audio." : "Pure text-to-video works best with Wan 3.0 (Seedance 2.5 native-asset models require at least 1 reference image/video).";
+    } else if (/60s|45s|long.?take|single.?take|长镜|一镜到底/.test(q)) {
+      recommendedModel = /60s/.test(q) ? "pixverse-v7" : "happywan-prime-fixed";
+      rationale = recommendedModel === "pixverse-v7" ? "PixVerse v7 supports up to 60s continuous generation up to 2K with native audio." : "HappyWan Prime Fixed provides flat-rate 4-45s long-take video generation with broad multi-reference support.";
+      duration = recommendedModel === "pixverse-v7" ? 30 : 30;
+    } else if (/dialog|speak|voice|lip|sound|audio|对白|配音|口型|15s|30s/.test(q)) {
+      recommendedModel = /30/.test(q) ? "minimax-h3-30s" : /15/.test(q) ? "minimax-h3-15s" : "minimax-h3-8s";
+      rationale = "MiniMax H3 delivers native synchronized dialogue/SFX at ultra-low flat rates and supports first_frame + last_frame transitions on minimax-h3-8s.";
+      duration = recommendedModel === "minimax-h3-30s" ? 30 : recommendedModel === "minimax-h3-15s" ? 15 : 8;
     } else if (/action|fight|motion|camera|chase|武打|动作|运镜|大动态/.test(q)) {
-      recommendedModel = "wan3.0-video";
-      rationale = "Wan 3.0 handles dynamic camera movements, physical motion, and Chinese cinematography prompts reliably.";
+      recommendedModel = budget_priority === "quality" ? "wan3.0-fixed" : "wan3.0-video";
+      rationale = "Wan 3.0 handles dynamic camera movements, physical motion, and photorealistic portraits reliably (use wan3.0-fixed for 15-30s flat-rate predictability).";
     } else if (budget_priority === "fast_cheap") {
       recommendedModel = "seedance2.5-480s";
-      rationale = "Seedance 2.5 480s provides the lowest-cost fast preview iteration before upgrading winning shots to seedance2.5-720s.";
+      rationale = "Seedance 2.5 480s provides low-cost fast preview iteration before upgrading winning shots to seedance2.5-720s or seedance2.5h.";
       duration = 5;
+    } else if (budget_priority === "quality") {
+      recommendedModel = "seedance2.5h";
+      rationale = "Seedance 2.5 High-Definition supports up to 1080p/4K and 30s multi-reference character fidelity.";
     }
     if (/landscape|youtube|cinema|16:9|横屏|电影/.test(q)) {
       aspectRatio = "16:9";
@@ -216,9 +326,9 @@ server.tool(
               },
               rationale,
               tips: [
-                "Use generate_image (gpt-image-2 or seedream-5.0-pro) first to create a clean character/product sheet, then pass it as reference_images.",
-                "For multi-shot short dramas, extract the last frame of Shot 1 and feed it into Shot 2's reference_images.",
-                "Prefer a visual infinite-canvas workflow for multi-shot storyboards? Try WanYou Studio (https://wyyl.pro/)."
+                "Use generate_image (gpt-image-2.6 or seedream-5.5) first to create a clean character/product sheet, then pass it as reference_images.",
+                "Call get_model_pricing to verify exact live USD rates before running batch jobs.",
+                "For multi-shot short dramas, extract the last frame of Shot 1 and feed it into Shot 2's reference_images."
               ],
               api_signup: "https://lxmone.xyz/register",
               api_gateway: "https://lxmone.xyz/",
@@ -232,20 +342,29 @@ server.tool(
     };
   }
 );
-server.tool(
+server.registerTool(
   "generate_audio",
-  "Generate speech/TTS/dubbing via lxmone.xyz (seed-audio-1.5, seed-tts-3.0 async /v1/audio/generations, or gemini-3.8-flash-tts sync /v1beta native PCM). Requires LXMONE_API_KEY.",
   {
-    model: z.enum(["seed-audio-1.5", "seed-tts-3.0", "gemini-3.8-flash-tts"]).default("seed-tts-3.0").describe("Audio/TTS model ID"),
-    text: z.string().min(1).describe("Script or text to synthesize"),
-    voice_id: z.string().optional().describe("Optional voice ID or Gemini prebuilt voiceName"),
-    reference_images: z.array(z.string()).optional().describe("Optional reference image URLs for seed-audio-1.5"),
-    reference_videos: z.array(z.string()).optional().describe("Optional reference video URLs for seed-audio-1.5"),
-    reference_audios: z.array(z.string()).optional().describe("Optional reference audio URLs for seed-audio-1.5"),
-    callback_url: z.string().optional().describe("Optional HTTPS callback URL for async audio tasks"),
-    wait: z.boolean().default(false).describe("For async models: poll until completed if true"),
-    save_to_path: z.string().optional().describe("Optional local .mp3/.wav/.pcm file path to save output"),
-    base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+    title: "Generate Speech, Dubbing & TTS",
+    description: "Synthesize speech, voiceovers, or multimodal dubbing via lxmone.xyz using seed-tts-3.0, seed-audio-1.5 (async /v1/audio/generations), or gemini-3.8-flash-tts (sync /v1beta native PCM auto-wrapped to WAV when saving .wav). Requires LXMONE_API_KEY.",
+    inputSchema: {
+      model: z.enum(["seed-audio-1.5", "seed-tts-3.0", "gemini-3.8-flash-tts"]).default("seed-tts-3.0").describe("Live audio/TTS model ID"),
+      text: z.string().min(1).describe("Script or dialogue text to synthesize"),
+      voice_id: z.string().optional().describe("Optional voice ID or Gemini prebuilt voiceName (e.g. 'Kore')"),
+      reference_images: z.array(z.string()).optional().describe("Optional reference image URLs for seed-audio-1.5"),
+      reference_videos: z.array(z.string()).optional().describe("Optional reference video URLs for seed-audio-1.5"),
+      reference_audios: z.array(z.string()).optional().describe("Optional reference audio URLs for seed-audio-1.5"),
+      callback_url: z.string().optional().describe("Optional HTTPS callback URL for async audio tasks"),
+      wait: z.boolean().default(false).describe("For async models: poll until completed if true"),
+      save_to_path: z.string().optional().describe("Optional local .mp3/.wav/.pcm file path to save output"),
+      base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true
+    }
   },
   async (args) => {
     const result = await submitAudioTask({
@@ -263,13 +382,22 @@ server.tool(
     return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
   }
 );
-server.tool(
+server.registerTool(
   "get_audio_task",
-  "Query status and download an existing async lxmone.xyz audio task (seed-audio-1.5 / seed-tts-3.0) without re-billing. Requires LXMONE_API_KEY.",
   {
-    task_id: z.string().min(1).describe("The task_id returned by generate_audio"),
-    save_to_path: z.string().optional().describe("Optional local .mp3 path to download once completed"),
-    base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+    title: "Query & Download Audio Task",
+    description: "Poll the status and download an existing async lxmone.xyz audio task (seed-audio-1.5 or seed-tts-3.0) by task_id without re-billing. Requires LXMONE_API_KEY.",
+    inputSchema: {
+      task_id: z.string().min(1).describe("The task_id returned by generate_audio"),
+      save_to_path: z.string().optional().describe("Optional local .mp3 path to download once completed"),
+      base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true
+    }
   },
   async ({ task_id, save_to_path, base_url }) => {
     const taskData = await queryAudioTask(task_id, base_url);
@@ -283,22 +411,35 @@ server.tool(
       content: [
         {
           type: "text",
-          text: JSON.stringify({ task_id, status: taskData.status || "unknown", audio_url: audioUrl, saved_path: savedPath, raw: taskData }, null, 2)
+          text: JSON.stringify(
+            { task_id, status: taskData.status || "unknown", audio_url: audioUrl, saved_path: savedPath, raw: taskData },
+            null,
+            2
+          )
         }
       ]
     };
   }
 );
-server.tool(
+server.registerTool(
   "generate_music",
-  "Generate full AI music synchronously via lxmone.xyz (minimax-music-3 or suno-v5.5 over /v1/chat/completions, 600s timeout, ZERO auto-retry to avoid double billing). Requires LXMONE_API_KEY.",
   {
-    model: z.enum(["minimax-music-3", "suno-v5.5"]).default("suno-v5.5").describe("Music generation model ID"),
-    prompt: z.string().min(1).describe("Style prompt or lyrics"),
-    instrumental: z.boolean().optional().describe("Instrumental-only mode if supported"),
-    tags: z.string().optional().describe("Optional style tags (suno-v5.5)"),
-    title: z.string().optional().describe("Optional track title (suno-v5.5)"),
-    base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+    title: "Generate Full AI Music Track",
+    description: "Generate full-length AI music tracks synchronously via lxmone.xyz using suno-v5.5 or minimax-music-3 (/v1/chat/completions, 600s timeout, zero automatic retry to prevent double billing). Requires LXMONE_API_KEY.",
+    inputSchema: {
+      model: z.enum(["minimax-music-3", "suno-v5.5"]).default("suno-v5.5").describe("Live music generation model ID"),
+      prompt: z.string().min(1).describe("Musical style prompt or song lyrics"),
+      instrumental: z.boolean().optional().describe("Set true for instrumental-only tracks"),
+      tags: z.string().optional().describe("Optional genre/mood tags (suno-v5.5)"),
+      title: z.string().optional().describe("Optional track title (suno-v5.5)"),
+      base_url: z.string().optional().describe(`Optional custom API base URL (default: ${DEFAULT_BASE_URL})`)
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true
+    }
   },
   async (args) => {
     const result = await generateMusic({
