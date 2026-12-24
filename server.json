@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.wyun100/lxmone-mcp-server",
   "title": "WanYou API (lxmone.xyz) Multimodal Video, Image & Audio MCP Server",
-  "description": "Unified AI video (Seedance 2.5, Wan 3.0, Kling 4.5, MiniMax H3, PixVerse v7, HappyWan), image (GPT-Image-2.6, Seedream 5.5, Nano Banana 3) & audio/music (Suno v5.5, Gemini 3.8 TTS) MCP server via lxmone.xyz.",
+  "description": "Unified AI video (Seedance 2.5, Wan 3.0, Kling 4.5, MiniMax H3), image & audio MCP via lxmone.xyz.",
   "websiteUrl": "https://lxmone.xyz/",
   "repository": {
     "url": "https://github.com/wyun100/lxmone-mcp-server",
