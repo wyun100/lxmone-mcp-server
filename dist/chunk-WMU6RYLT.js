@@ -953,16 +953,27 @@ function buildAudioRequest(opts) {
       }
     };
   }
+  const DEFAULT_SEED_VOICE_ID = "7595864320450236969";
   const payload = {
     model,
     prompt: opts.text
   };
-  if (opts.voiceId?.trim()) payload.voice_id = opts.voiceId.trim();
-  if (opts.callbackUrl?.trim()) payload.callback_url = opts.callbackUrl.trim();
-  if (lower === "seed-audio-1.5") {
-    if (opts.referenceImages?.length) payload.reference_images = opts.referenceImages;
-    if (opts.referenceVideos?.length) payload.reference_videos = opts.referenceVideos;
-    if (opts.referenceAudios?.length) payload.reference_audios = opts.referenceAudios;
+  const voiceId = opts.voiceId?.trim();
+  if (lower === "seed-tts-3.0") {
+    payload.voice_id = voiceId || DEFAULT_SEED_VOICE_ID;
+  } else if (lower === "seed-audio-1.5") {
+    const hasRefs = Boolean(opts.referenceImages?.length || opts.referenceVideos?.length || opts.referenceAudios?.length);
+    payload.scenario = hasRefs ? "omni-dubbing" : "text-reading";
+    if (voiceId) {
+      payload.voice_id = voiceId;
+    } else if (!hasRefs) {
+      payload.voice_id = DEFAULT_SEED_VOICE_ID;
+    }
+    if (opts.referenceImages?.length) payload.image_urls = opts.referenceImages;
+    if (opts.referenceVideos?.length) payload.video_urls = opts.referenceVideos;
+    if (opts.referenceAudios?.length) payload.audio_urls = opts.referenceAudios;
+  } else if (voiceId) {
+    payload.voice_id = voiceId;
   }
   return {
     mode: "async",

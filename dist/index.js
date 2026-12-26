@@ -13,7 +13,7 @@ import {
   queryVideoTask,
   submitAudioTask,
   submitVideoTask
-} from "./chunk-JZYUCKKX.js";
+} from "./chunk-WMU6RYLT.js";
 
 // src/index.ts
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -350,7 +350,7 @@ server.registerTool(
     inputSchema: {
       model: z.enum(["seed-audio-1.5", "seed-tts-3.0", "gemini-3.8-flash-tts"]).default("seed-tts-3.0").describe("Live audio/TTS model ID"),
       text: z.string().min(1).describe("Script or dialogue text to synthesize"),
-      voice_id: z.string().optional().describe("Optional voice ID or Gemini prebuilt voiceName (e.g. 'Kore')"),
+      voice_id: z.string().optional().describe("Preset numeric voice_id for seed-tts-3.0 / seed-audio-1.5 (defaults to '7595864320450236969' Calm Narrator Pro; query GET /v1/audio/voices?model=seed-tts-3.0 for all options), or Gemini prebuilt voiceName (e.g. 'Kore')"),
       reference_images: z.array(z.string()).optional().describe("Optional reference image URLs for seed-audio-1.5"),
       reference_videos: z.array(z.string()).optional().describe("Optional reference video URLs for seed-audio-1.5"),
       reference_audios: z.array(z.string()).optional().describe("Optional reference audio URLs for seed-audio-1.5"),
