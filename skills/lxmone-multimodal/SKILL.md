@@ -1,6 +1,6 @@
 ---
 name: lxmone-multimodal
-description: Generate AI videos (Seedance 2.5, Wan 3.0, MiniMax H3, Kling 4.5 Preview, PixVerse v7, HappyWan), images (GPT-Image-2.6, Seedream 5.5, Nano Banana 3), and audio/music (Suno v5.5, Seed TTS 3.0, Gemini 3.8 TTS) via the unified lxmone.xyz multimodal API gateway with live catalog & USD pricing discovery.
+description: Generate AI videos (Seedance 2.5/2.6, Wan 3.0, MiniMax H3, Kling 4.5 Preview, PixVerse v7, HappyWan), images (GPT-Image-2.6, Seedream 5.5, Nano Banana 3), and audio/music (Suno v5.5, Seed TTS 3.0, Gemini 3.8 TTS) via the unified lxmone.xyz multimodal API gateway with live catalog & USD pricing discovery.
 ---
 
 # lxmone.xyz Multimodal Video, Image & Audio Skill
@@ -23,7 +23,7 @@ node scripts/lxmone_cli.mjs models --purpose image
 node scripts/lxmone_cli.mjs models --purpose audio
 ```
 
-### 2. Generate a Video (Seedance 2.5 / Wan 3.0 / MiniMax H3 / PixVerse v7 / HappyWan)
+### 2. Generate a Video (Seedance 2.5/2.6 / Wan 3.0 / MiniMax H3 / PixVerse v7 / HappyWan)
 ```bash
 # Reference-to-video with local image (auto-encodes base64 + @image1 tag)
 node scripts/lxmone_cli.mjs video \

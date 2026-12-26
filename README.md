@@ -4,7 +4,7 @@
 [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-wyun100-lxmone-mcp-server-baefde01/badge.svg)](https://www.tensorblock.co/mcp/servers/github-wyun100-lxmone-mcp-server-baefde01)
 [![npm version](https://img.shields.io/npm/v/lxmone-mcp-server.svg)](https://www.npmjs.com/package/lxmone-mcp-server)
 
-**MCP Server & Agent Skill (2-in-1) for unified AI video, image, and audio/music generation via [lxmone.xyz](https://lxmone.xyz/) (WanYou API)** — let Claude Desktop, Cursor, Claude Code, Windsurf, or Cherry Studio generate videos with **Seedance 2.5 (up to 4K), Wan 3.0 (30s flat-rate), MiniMax H3 (native dialogue/SFX), Kling 4.5 Preview, PixVerse v7 (up to 60s), HappyWan (up to 45s / 70 refs), Grok Imagine 1.5**, images with **GPT-Image-2.6, Seedream 5.5 (9 refs), Nano Banana 3, Midjourney v8.2**, and audio/music with **Suno v5.5, MiniMax Music 3, Seed TTS 3.0, Gemini 3.8 Flash TTS** through one API key with live catalog and USD pricing sync.
+**MCP Server & Agent Skill (2-in-1) for unified AI video, image, and audio/music generation via [lxmone.xyz](https://lxmone.xyz/) (WanYou API)** — let Claude Desktop, Cursor, Claude Code, Windsurf, or Cherry Studio generate videos with **Seedance 2.5/2.6 (up to 4K), Wan 3.0 (30s flat-rate), MiniMax H3 (native dialogue/SFX), Kling 4.5 Preview, PixVerse v7 (up to 60s), HappyWan (up to 45s / 70 refs), Grok Imagine 1.5**, images with **GPT-Image-2.6, Seedream 5.5 (9 refs), Nano Banana 3, Midjourney v8.2**, and audio/music with **Suno v5.5, MiniMax Music 3, Seed TTS 3.0, Gemini 3.8 Flash TTS** through one API key with live catalog and USD pricing sync.
 
 > 🔑 **Get API Key (Pay-as-you-go, Zero Monthly Fee):** [https://lxmone.xyz/register](https://lxmone.xyz/register) · 📖 **API Docs (EN/ZH):** [https://lxmone.xyz/docs/](https://lxmone.xyz/docs/) · 🧩 **Live Model Plaza & USD Pricing:** [https://lxmone.xyz/model-plaza](https://lxmone.xyz/model-plaza)
 
@@ -23,7 +23,7 @@
   - `get_audio_task` — Safe async polling & download for `seed-audio-1.5` / `seed-tts-3.0` tasks without re-billing.
   - `generate_music` — Synchronous AI music via `suno-v5.5` or `minimax-music-3` (600s timeout, zero automatic retry).
 - **2-in-1 Agent Skill Included**: Ships with [`skills/lxmone-multimodal/SKILL.md`](./skills/lxmone-multimodal/SKILL.md) + a zero-dependency Node 18+ CLI helper so you can install it directly with `npx skills add wyun100/lxmone-mcp-server`.
-- **Zero-Build `npx` & Docker Ready**: Run via `npx -y github:wyun100/lxmone-mcp-server`, `npx -y lxmone-mcp-server`, or `docker build && docker run -i`.
+- **Zero-Build `npx` & Docker Ready**: Run via `npx -y lxmone-mcp-server` or `docker build && docker run -i`.
 
 ---
 
@@ -41,7 +41,7 @@ Add this snippet to your MCP configuration (`claude_desktop_config.json`, `.curs
   "mcpServers": {
     "lxmone": {
       "command": "npx",
-      "args": ["-y", "github:wyun100/lxmone-mcp-server"],
+      "args": ["-y", "lxmone-mcp-server"],
       "env": {
         "LXMONE_API_KEY": "sk-your-key-from-lxmone-xyz"
       }
@@ -50,13 +50,13 @@ Add this snippet to your MCP configuration (`claude_desktop_config.json`, `.curs
 }
 ```
 
-*(Also published on npm as `lxmone-mcp-server`.)*
+*(Published on npm as [`lxmone-mcp-server`](https://www.npmjs.com/package/lxmone-mcp-server).)*
 
 > **Proxy tip (Node 22+/24+):** If your environment accesses `lxmone.xyz` through an HTTP proxy (e.g. `http://127.0.0.1:7897`), add `"NODE_USE_ENV_PROXY": "1"` and `"HTTPS_PROXY": "http://127.0.0.1:7897"` inside `"env"`.
 
 ### 3. Claude Code (CLI)
 ```bash
-claude mcp add lxmone -e LXMONE_API_KEY=sk-your-key-from-lxmone-xyz -- npx -y github:wyun100/lxmone-mcp-server
+claude mcp add lxmone -e LXMONE_API_KEY=sk-your-key-from-lxmone-xyz -- npx -y lxmone-mcp-server
 ```
 
 ### 4. Install as an Agent Skill (Claude Code / Codex / OpenCode / Antigravity)
@@ -74,7 +74,7 @@ docker run -i --rm -e LXMONE_API_KEY=sk-your-key lxmone-mcp-server
 
 ## Example Prompts / 对话示例
 
-- *"List the latest Seedance 2.5, Wan 3.0, and Kling 4.5 video models available on lxmone.xyz and show their USD pricing."*
+- *"List the latest Seedance 2.5/2.6, Wan 3.0, and Kling 4.5 video models available on lxmone.xyz and show their USD pricing."*
 - *"Use `generate_image` with `gpt-image-2.6` to create a 9:16 portrait of a cyberpunk detective in rain, save it to `./hero.png`, then call `generate_video` with `seedance2.5-720s` using `./hero.png` as the reference image."*
 - *"Check the status of video task `vid_123456` and download the finished MP4 to `./output/shot1.mp4`."*
 - *"Recommend the best model and parameters for a 30-second vertical short drama shot with synced dialogue."*
@@ -101,7 +101,7 @@ Visit our listing on the [Glama MCP Server Directory](https://glama.ai/mcp/serve
 `lxmone-mcp-server` 是面向 **万有引力 API（[https://lxmone.xyz/](https://lxmone.xyz/)）** 的开源 MCP Server 与 Agent Skill 二合一接入包：
 
 1. 在 [https://lxmone.xyz/register](https://lxmone.xyz/register) 获取 API Key（`sk-...`），配置到 `LXMONE_API_KEY` 环境变量即可使用（默认地址指向 `https://lxmone.xyz/v1`）。
-2. 自动适配 `Seedance 2.5`（原生 `assets` + 本地图片自动转 base64 + 自动补全 `@image1` 提示词引用）、`Wan 3.0`（支持 30 秒一口价）、`MiniMax H3`（首尾帧/原生对白音效）、`Kling 4.5 Preview`、`PixVerse v7`（最长 60 秒）、`HappyWan`（最长 45 秒/70 参考素材）、`GPT-Image-2.6` / `Seedream 5.5` / `Nano Banana 3` 以及 `Suno v5.5` / `Seed TTS 3.0` / `Gemini 3.8 Flash TTS`，并支持免密钥实时拉取在线模型目录与美元价格。
+2. 自动适配 `Seedance 2.5/2.6`（原生 `assets` + 本地图片自动转 base64 + 自动补全 `@image1` 提示词引用）、`Wan 3.0`（支持 30 秒一口价）、`MiniMax H3`（首尾帧/原生对白音效）、`Kling 4.5 Preview`、`PixVerse v7`（最长 60 秒）、`HappyWan`（最长 45 秒/70 参考素材）、`GPT-Image-2.6` / `Seedream 5.5` / `Nano Banana 3` 以及 `Suno v5.5` / `Seed TTS 3.0` / `Gemini 3.8 Flash TTS`，并支持免密钥实时拉取在线模型目录与美元价格。
 
 ---
 

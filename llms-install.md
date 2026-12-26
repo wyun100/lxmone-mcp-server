@@ -15,7 +15,7 @@ Add the following entry under `"mcpServers"`:
   "mcpServers": {
     "lxmone": {
       "command": "npx",
-      "args": ["-y", "github:wyun100/lxmone-mcp-server"],
+      "args": ["-y", "lxmone-mcp-server"],
       "env": {
         "LXMONE_API_KEY": "YOUR_LXMONE_API_KEY"
       }

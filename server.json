@@ -2,19 +2,45 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.wyun100/lxmone-mcp-server",
   "title": "WanYou API (lxmone.xyz) Multimodal Video, Image & Audio MCP Server",
-  "description": "Unified AI video (Seedance 2.5, Wan 3.0, Kling 4.5, MiniMax H3), image & audio MCP via lxmone.xyz.",
+  "description": "Unified AI video (Seedance 2.5/2.6, Wan 3.0, Kling 4.5, MiniMax H3), image & audio via lxmone.xyz.",
   "websiteUrl": "https://lxmone.xyz/",
   "repository": {
     "url": "https://github.com/wyun100/lxmone-mcp-server",
     "source": "github"
   },
-  "version": "0.3.0",
+  "version": "0.3.1",
   "icons": [
     {
       "src": "https://raw.githubusercontent.com/wyun100/lxmone-mcp-server/main/assets/icon-400.png",
       "mimeType": "image/png",
       "sizes": [
         "400x400"
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "lxmone-mcp-server",
+      "version": "0.3.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "runtimeArguments": [
+        {
+          "type": "positional",
+          "value": "-y"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "LXMONE_API_KEY",
+          "description": "API key (sk-...) from https://lxmone.xyz/register (optional for listing models)",
+          "isRequired": false,
+          "isSecret": true
+        }
       ]
     }
   ]
