@@ -514,9 +514,15 @@ export function catalogUrlFromBase(baseUrl?: string): string {
   }
 }
 
-export function resolveApiKey(explicitKey?: string): string {
-  const key = (explicitKey || process.env.LXMONE_API_KEY || "").trim();
+export function resolveApiKey(explicitKey?: string, allowEnvFallback = true): string {
+  const key = (explicitKey || (allowEnvFallback ? process.env.LXMONE_API_KEY : "") || "").trim();
   if (!key) {
+    if (!allowEnvFallback) {
+      throw new Error(
+        "API key required. Pass your lxmone.xyz API key via HTTP header 'Authorization: Bearer sk-...' (or 'X-API-Key: sk-...'). " +
+          "Get a pay-as-you-go API key at https://lxmone.xyz/register (Home: https://lxmone.xyz/ | Docs: https://lxmone.xyz/docs/)."
+      );
+    }
     throw new Error(
       "Missing LXMONE_API_KEY. Set the LXMONE_API_KEY environment variable in your MCP client config. " +
         "Sign up & get a key at https://lxmone.xyz/register (Docs: https://lxmone.xyz/docs/ | 请前往万有引力 API https://lxmone.xyz/register 注册获取 API Key 并配置环境变量 LXMONE_API_KEY)"
@@ -585,16 +591,52 @@ function isDataUrl(input: string): boolean {
   return /^data:/i.test(input.trim());
 }
 
-async function resolveImageInput(input: string): Promise<{ kind: "url" | "b64"; value: string; mime: string }> {
+export function assertSafePublicUrl(rawUrl: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    throw new Error(`Invalid URL: ${rawUrl}`);
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new Error(`Unsupported URL scheme '${parsed.protocol}'. Use a public https:// URL.`);
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (
+    host === "localhost" ||
+    host === "0.0.0.0" ||
+    host === "::1" ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.startsWith("127.") ||
+    host.startsWith("10.") ||
+    host.startsWith("169.254.") ||
+    host.startsWith("192.168.") ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
+    /^f[cd][0-9a-f]{2}:/i.test(host) ||
+    /^fe80:/i.test(host)
+  ) {
+    throw new Error("Private or loopback URLs are not permitted on the remote MCP server. Pass a public HTTPS URL.");
+  }
+  return parsed.toString();
+}
+
+async function resolveImageInput(input: string, allowLocalFiles = true): Promise<{ kind: "url" | "b64"; value: string; mime: string }> {
   const trimmed = input.trim();
   if (isRemoteUrl(trimmed)) {
-    return { kind: "url", value: trimmed, mime: "image/jpeg" };
+    const safeUrl = allowLocalFiles ? trimmed : assertSafePublicUrl(trimmed);
+    return { kind: "url", value: safeUrl, mime: "image/jpeg" };
   }
   if (isDataUrl(trimmed)) {
     const match = trimmed.match(/^data:([^;]+);base64,(.+)$/i);
     if (match) {
       return { kind: "b64", value: match[2], mime: match[1] };
     }
+  }
+  if (!allowLocalFiles) {
+    throw new Error(
+      "Local file paths are not supported on the remote MCP server. Pass a public HTTPS image URL or a base64 data URI instead."
+    );
   }
   const buf = await readFile(trimmed);
   return { kind: "b64", value: buf.toString("base64"), mime: guessImageMime(trimmed) };
@@ -650,11 +692,13 @@ export interface VideoGenerateOptions {
   saveToPath?: string;
   baseUrl?: string;
   apiKey?: string;
+  allowLocalFiles?: boolean;
 }
 
 export async function buildVideoRequest(opts: VideoGenerateOptions): Promise<{ endpoint: string; payload: Record<string, unknown> }> {
   const name = opts.model.trim();
   const lower = name.toLowerCase();
+  const allowLocalFiles = opts.allowLocalFiles !== false;
   const entry = await findCatalogEntry(name, opts.baseUrl);
   const protocolId = entry.protocol_id || "async-video-videos";
   const caps = entry.capabilities || {};
@@ -663,11 +707,13 @@ export async function buildVideoRequest(opts: VideoGenerateOptions): Promise<{ e
   const aspectRatio = opts.aspectRatio || "16:9";
   const resolution = opts.resolution || "720p";
 
-  const resolvedImages = await Promise.all((opts.referenceImages || []).filter(Boolean).map(resolveImageInput));
+  const resolvedImages = await Promise.all(
+    (opts.referenceImages || []).filter(Boolean).map((item) => resolveImageInput(item, allowLocalFiles))
+  );
   const imgB64 = resolvedImages.filter((x) => x.kind === "b64");
   const imgUrls = resolvedImages.filter((x) => x.kind === "url").map((x) => x.value);
-  const vidUrls = (opts.referenceVideos || []).filter(Boolean);
-  const audUrls = (opts.referenceAudios || []).filter(Boolean);
+  const vidUrls = (opts.referenceVideos || []).filter(Boolean).map((u) => (allowLocalFiles ? u : assertSafePublicUrl(u)));
+  const audUrls = (opts.referenceAudios || []).filter(Boolean).map((u) => (allowLocalFiles ? u : assertSafePublicUrl(u)));
 
   // 1. Seedance 2.5 Native Assets
   if (NATIVE_ASSETS_MODELS.has(lower)) {
@@ -794,7 +840,7 @@ export async function buildVideoRequest(opts: VideoGenerateOptions): Promise<{ e
   ];
 
   if (lower === "minimax-h3-8s" && opts.lastFrameImage && allImages.length > 0) {
-    const lf = await resolveImageInput(opts.lastFrameImage);
+    const lf = await resolveImageInput(opts.lastFrameImage, allowLocalFiles);
     payload.first_frame = allImages[0];
     payload.last_frame = lf.kind === "url" ? lf.value : `data:${lf.mime};base64,${lf.value}`;
   } else if (allImages.length > 0) {
@@ -836,6 +882,7 @@ export async function queryVideoTask(taskId: string, baseUrl?: string, apiKey?: 
   const key = resolveApiKey(apiKey);
   const resp = await fetch(`${base}/videos/${encodeURIComponent(taskId)}`, {
     headers: { Authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(30_000),
   });
   if (!resp.ok) {
     const text = await resp.text();
@@ -895,6 +942,7 @@ export async function submitVideoTask(opts: VideoGenerateOptions): Promise<Recor
       "Content-Type": "application/json",
     },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(90_000),
   });
   if (!resp.ok) {
     throw new Error(`Video submission failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 500)}`);
@@ -946,7 +994,7 @@ export async function submitVideoTask(opts: VideoGenerateOptions): Promise<Recor
     if (status === "completed" || status === "succeeded") {
       const videoUrl = extractVideoUrl(taskData) || `${base}/videos/${taskId}/content`;
       let savedPath: string | undefined;
-      if (opts.saveToPath) {
+      if (opts.saveToPath && opts.allowLocalFiles !== false) {
         savedPath = await downloadVideoToFile(taskId, opts.saveToPath, videoUrl, base, key);
       }
       return {
@@ -977,12 +1025,19 @@ export interface ImageGenerateOptions {
   saveToPath?: string;
   baseUrl?: string;
   apiKey?: string;
+  allowLocalFiles?: boolean;
 }
 
 export async function generateOrEditImage(opts: ImageGenerateOptions): Promise<Record<string, unknown>> {
   const base = normalizeBaseUrl(opts.baseUrl);
   const key = resolveApiKey(opts.apiKey);
+  const allowLocalFiles = opts.allowLocalFiles !== false;
   const sources = (opts.sourceImages || []).filter(Boolean).slice(0, 3);
+  if (!allowLocalFiles) {
+    for (const src of sources) {
+      assertSafePublicUrl(src);
+    }
+  }
   const size = opts.size || "1024x1024";
 
   let resp: Response;
@@ -1000,6 +1055,7 @@ export async function generateOrEditImage(opts: ImageGenerateOptions): Promise<R
         n: 1,
         response_format: "url",
       }),
+      signal: AbortSignal.timeout(180_000),
     });
   } else {
     const allRemote = sources.every(isRemoteUrl);
@@ -1017,6 +1073,7 @@ export async function generateOrEditImage(opts: ImageGenerateOptions): Promise<R
           n: 1,
           images: sources,
         }),
+        signal: AbortSignal.timeout(180_000),
       });
     } else {
       const form = new FormData();
@@ -1030,11 +1087,17 @@ export async function generateOrEditImage(opts: ImageGenerateOptions): Promise<R
         let bytes: Uint8Array<ArrayBuffer>;
         let mime = "image/png";
         if (isRemoteUrl(src)) {
-          const dl = await fetch(src);
-          if (!dl.ok) throw new Error(`Failed to fetch source image URL: ${src}`);
+          const safeSrc = allowLocalFiles ? src : assertSafePublicUrl(src);
+          const dl = await fetch(safeSrc, { signal: AbortSignal.timeout(30_000) });
+          if (!dl.ok) throw new Error(`Failed to fetch source image URL: ${safeSrc}`);
           bytes = new Uint8Array(await dl.arrayBuffer());
           mime = dl.headers.get("content-type") || "image/png";
         } else {
+          if (!allowLocalFiles) {
+            throw new Error(
+              "Local file paths are not supported on the remote MCP server. Pass a public HTTPS image URL instead."
+            );
+          }
           const buf = await readFile(src);
           bytes = Uint8Array.from(buf);
           mime = guessImageMime(src);
@@ -1045,6 +1108,7 @@ export async function generateOrEditImage(opts: ImageGenerateOptions): Promise<R
         method: "POST",
         headers: { Authorization: `Bearer ${key}` },
         body: form,
+        signal: AbortSignal.timeout(180_000),
       });
     }
   }
@@ -1060,7 +1124,7 @@ export async function generateOrEditImage(opts: ImageGenerateOptions): Promise<R
   }
 
   let savedPath: string | undefined;
-  if (opts.saveToPath) {
+  if (opts.saveToPath && allowLocalFiles) {
     const resolved = path.resolve(opts.saveToPath);
     await mkdir(path.dirname(resolved), { recursive: true });
     if (first.b64_json) {
@@ -1126,6 +1190,7 @@ export interface AudioGenerateOptions {
   saveToPath?: string;
   baseUrl?: string;
   apiKey?: string;
+  allowLocalFiles?: boolean;
 }
 
 export function buildAudioRequest(opts: AudioGenerateOptions): {
@@ -1195,6 +1260,7 @@ export async function queryAudioTask(taskId: string, baseUrl?: string, apiKey?: 
   const key = resolveApiKey(apiKey);
   const resp = await fetch(`${base}/audio/tasks/${encodeURIComponent(taskId)}`, {
     headers: { Authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(30_000),
   });
   if (!resp.ok) {
     throw new Error(`Query audio task ${taskId} failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 400)}`);
@@ -1253,6 +1319,7 @@ export async function generateGeminiTts(opts: AudioGenerateOptions): Promise<Rec
       "Content-Type": "application/json",
     },
     body: JSON.stringify(req.payload),
+    signal: AbortSignal.timeout(120_000),
   });
   if (!resp.ok) {
     throw new Error(`Gemini TTS failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 500)}`);
@@ -1272,7 +1339,7 @@ export async function generateGeminiTts(opts: AudioGenerateOptions): Promise<Rec
   const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
 
   let savedPath: string | undefined;
-  if (opts.saveToPath) {
+  if (opts.saveToPath && opts.allowLocalFiles !== false) {
     const resolved = path.resolve(opts.saveToPath);
     await mkdir(path.dirname(resolved), { recursive: true });
     const outBuf = resolved.toLowerCase().endsWith(".wav") ? pcmL16ToWav(pcm, sampleRate) : pcm;
@@ -1305,6 +1372,7 @@ export async function submitAudioTask(opts: AudioGenerateOptions): Promise<Recor
       "Content-Type": "application/json",
     },
     body: JSON.stringify(req.payload),
+    signal: AbortSignal.timeout(90_000),
   });
   if (!resp.ok) {
     throw new Error(`Audio submission failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 500)}`);
@@ -1340,7 +1408,7 @@ export async function submitAudioTask(opts: AudioGenerateOptions): Promise<Recor
     if (status === "completed" || status === "succeeded") {
       const audioUrl = extractAudioUrl(taskData) || `${base}/audio/tasks/${taskId}/content`;
       let savedPath: string | undefined;
-      if (opts.saveToPath) {
+      if (opts.saveToPath && opts.allowLocalFiles !== false) {
         savedPath = await downloadAudioToFile(taskId, opts.saveToPath, audioUrl, base, key);
       }
       return {
@@ -1366,6 +1434,7 @@ export interface MusicGenerateOptions {
   title?: string;
   baseUrl?: string;
   apiKey?: string;
+  timeoutMs?: number;
 }
 
 export function buildMusicRequest(opts: MusicGenerateOptions): Record<string, unknown> {
@@ -1389,7 +1458,7 @@ export async function generateMusic(opts: MusicGenerateOptions): Promise<Record<
   const key = resolveApiKey(opts.apiKey);
   const payload = buildMusicRequest(opts);
 
-  // Synchronous music generation can take ~5+ min; 600s timeout and ZERO automatic retry.
+  // Synchronous music generation can take ~5+ min; 600s default timeout and ZERO automatic retry.
   const resp = await fetch(`${base}/chat/completions`, {
     method: "POST",
     headers: {
@@ -1397,7 +1466,7 @@ export async function generateMusic(opts: MusicGenerateOptions): Promise<Record<
       "Content-Type": "application/json",
     },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(600_000),
+    signal: AbortSignal.timeout(opts.timeoutMs ?? 600_000),
   });
   if (!resp.ok) {
     throw new Error(`Music generation failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 500)}`);

@@ -6,7 +6,7 @@
 
 **MCP Server & Agent Skill (2-in-1) for unified AI video, image, and audio/music generation via [lxmone.xyz](https://lxmone.xyz/) (WanYou API)** — let Claude Desktop, Cursor, Claude Code, Windsurf, or Cherry Studio generate videos with **Seedance 2.5/2.6 (up to 4K), Wan 3.0 (30s flat-rate), MiniMax H3 (native dialogue/SFX), Kling 4.5 Preview, PixVerse v7 (up to 60s), HappyWan (up to 45s / 70 refs), Grok Imagine 1.5**, images with **GPT-Image-2.6, Seedream 5.5 (9 refs), Nano Banana 3, Midjourney v8.2**, and audio/music with **Suno v5.5, MiniMax Music 3, Seed TTS 3.0, Gemini 3.8 Flash TTS** through one API key with live catalog and USD pricing sync.
 
-> 🔑 **Get API Key (Pay-as-you-go, Zero Monthly Fee):** [https://lxmone.xyz/register](https://lxmone.xyz/register) · 📖 **API Docs (EN/ZH):** [https://lxmone.xyz/docs/](https://lxmone.xyz/docs/) · 🧩 **Live Model Plaza & USD Pricing:** [https://lxmone.xyz/model-plaza](https://lxmone.xyz/model-plaza)
+> 🌐 **Remote MCP (Streamable HTTP, Zero Install):** `https://lxmone.xyz/mcp` · 🔑 **Get API Key (Pay-as-you-go, Zero Monthly Fee):** [https://lxmone.xyz/register](https://lxmone.xyz/register) · 📖 **API Docs (EN/ZH):** [https://lxmone.xyz/docs/](https://lxmone.xyz/docs/) · 🧩 **Live Model Plaza & USD Pricing:** [https://lxmone.xyz/model-plaza](https://lxmone.xyz/model-plaza)
 
 ---
 
@@ -23,17 +23,42 @@
   - `get_audio_task` — Safe async polling & download for `seed-audio-1.5` / `seed-tts-3.0` tasks without re-billing.
   - `generate_music` — Synchronous AI music via `suno-v5.5` or `minimax-music-3` (600s timeout, zero automatic retry).
 - **2-in-1 Agent Skill Included**: Ships with [`skills/lxmone-multimodal/SKILL.md`](./skills/lxmone-multimodal/SKILL.md) + a zero-dependency Node 18+ CLI helper so you can install it directly with `npx skills add wyun100/lxmone-mcp-server`.
-- **Zero-Build `npx` & Docker Ready**: Run via `npx -y lxmone-mcp-server` or `docker build && docker run -i`.
+- **Dual Transport (`Streamable HTTP` + `stdio`) & Docker Ready**: Connect directly to **`https://lxmone.xyz/mcp`** with zero installation (Cursor / Claude / Smithery / Glama), or run locally via `npx -y lxmone-mcp-server` / Docker.
 
 ---
 
 ## Quick Start (MCP Clients) / 快速接入
 
-### 1. Get an API Key
+### 1. Remote MCP (Streamable HTTP — Zero Install, Recommended)
+Connect directly to our stateless hosted endpoint **`https://lxmone.xyz/mcp`** from Cursor, Claude, Windsurf, Smithery, or Glama:
+
+- **No API key required** for `initialize`, `tools/list`, `list_multimodal_models`, `get_model_pricing`, and `recommend_video_workflow`.
+- **Billable generation & task tools** read your user key from `Authorization: Bearer sk-...` (or `X-API-Key: sk-...`). Get a key at **[https://lxmone.xyz/register](https://lxmone.xyz/register)**.
+
+**Cursor / Windsurf / Remote MCP JSON (`.cursor/mcp.json`):**
+```json
+{
+  "mcpServers": {
+    "lxmone": {
+      "url": "https://lxmone.xyz/mcp",
+      "headers": {
+        "Authorization": "Bearer sk-your-key-from-lxmone-xyz"
+      }
+    }
+  }
+}
+```
+
+**Claude Code (CLI — Streamable HTTP):**
+```bash
+claude mcp add --transport http lxmone https://lxmone.xyz/mcp --header "Authorization: Bearer sk-your-key-from-lxmone-xyz"
+```
+
+### 2. Local `stdio` — Get an API Key
 Sign up and create an API Key (`sk-...`) at **[https://lxmone.xyz/register](https://lxmone.xyz/register)** (Pay-as-you-go with no monthly subscription — [API Docs](https://lxmone.xyz/docs/)).  
 *(Note: `list_multimodal_models`, `get_model_pricing`, and `recommend_video_workflow` work immediately without an API key.)*
 
-### 2. Claude Desktop / Cursor / Windsurf / Cherry Studio
+### 3. Local `stdio` — Claude Desktop / Cursor / Windsurf / Cherry Studio
 Add this snippet to your MCP configuration (`claude_desktop_config.json`, `.cursor/mcp.json`, or Windsurf MCP settings):
 
 ```json
@@ -54,17 +79,17 @@ Add this snippet to your MCP configuration (`claude_desktop_config.json`, `.curs
 
 > **Proxy tip (Node 22+/24+):** If your environment accesses `lxmone.xyz` through an HTTP proxy (e.g. `http://127.0.0.1:7897`), add `"NODE_USE_ENV_PROXY": "1"` and `"HTTPS_PROXY": "http://127.0.0.1:7897"` inside `"env"`.
 
-### 3. Claude Code (CLI)
+### 4. Local `stdio` — Claude Code (CLI)
 ```bash
 claude mcp add lxmone -e LXMONE_API_KEY=sk-your-key-from-lxmone-xyz -- npx -y lxmone-mcp-server
 ```
 
-### 4. Install as an Agent Skill (Claude Code / Codex / OpenCode / Antigravity)
+### 5. Install as an Agent Skill (Claude Code / Codex / OpenCode / Antigravity)
 ```bash
 npx skills add wyun100/lxmone-mcp-server
 ```
 
-### 5. Run with Docker
+### 6. Run with Docker
 ```bash
 docker build -t lxmone-mcp-server .
 docker run -i --rm -e LXMONE_API_KEY=sk-your-key lxmone-mcp-server

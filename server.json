@@ -8,7 +8,7 @@
     "url": "https://github.com/wyun100/lxmone-mcp-server",
     "source": "github"
   },
-  "version": "0.3.1",
+  "version": "0.3.2",
   "icons": [
     {
       "src": "https://raw.githubusercontent.com/wyun100/lxmone-mcp-server/main/assets/icon-400.png",
@@ -38,6 +38,20 @@
         {
           "name": "LXMONE_API_KEY",
           "description": "API key (sk-...) from https://lxmone.xyz/register (optional for listing models)",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://lxmone.xyz/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Optional Bearer token ('Bearer sk-...') from https://lxmone.xyz/register; omit for read-only discovery, required for generation.",
           "isRequired": false,
           "isSecret": true
         }

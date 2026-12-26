@@ -1,5 +1,6 @@
 import {
   DEFAULT_BASE_URL,
+  assertSafePublicUrl,
   buildAudioRequest,
   buildMusicRequest,
   buildVideoRequest,
@@ -24,9 +25,10 @@ import {
   resolveApiKey,
   submitAudioTask,
   submitVideoTask
-} from "./chunk-WMU6RYLT.js";
+} from "./chunk-VASTI3UJ.js";
 export {
   DEFAULT_BASE_URL,
+  assertSafePublicUrl,
   buildAudioRequest,
   buildMusicRequest,
   buildVideoRequest,

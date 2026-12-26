@@ -432,9 +432,14 @@ function catalogUrlFromBase(baseUrl) {
     return "https://lxmone.xyz/api/v1/docs/model-catalog";
   }
 }
-function resolveApiKey(explicitKey) {
-  const key = (explicitKey || process.env.LXMONE_API_KEY || "").trim();
+function resolveApiKey(explicitKey, allowEnvFallback = true) {
+  const key = (explicitKey || (allowEnvFallback ? process.env.LXMONE_API_KEY : "") || "").trim();
   if (!key) {
+    if (!allowEnvFallback) {
+      throw new Error(
+        "API key required. Pass your lxmone.xyz API key via HTTP header 'Authorization: Bearer sk-...' (or 'X-API-Key: sk-...'). Get a pay-as-you-go API key at https://lxmone.xyz/register (Home: https://lxmone.xyz/ | Docs: https://lxmone.xyz/docs/)."
+      );
+    }
     throw new Error(
       "Missing LXMONE_API_KEY. Set the LXMONE_API_KEY environment variable in your MCP client config. Sign up & get a key at https://lxmone.xyz/register (Docs: https://lxmone.xyz/docs/ | \u8BF7\u524D\u5F80\u4E07\u6709\u5F15\u529B API https://lxmone.xyz/register \u6CE8\u518C\u83B7\u53D6 API Key \u5E76\u914D\u7F6E\u73AF\u5883\u53D8\u91CF LXMONE_API_KEY)"
     );
@@ -490,16 +495,38 @@ function isRemoteUrl(input) {
 function isDataUrl(input) {
   return /^data:/i.test(input.trim());
 }
-async function resolveImageInput(input) {
+function assertSafePublicUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    throw new Error(`Invalid URL: ${rawUrl}`);
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new Error(`Unsupported URL scheme '${parsed.protocol}'. Use a public https:// URL.`);
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (host === "localhost" || host === "0.0.0.0" || host === "::1" || host.endsWith(".local") || host.endsWith(".internal") || host.startsWith("127.") || host.startsWith("10.") || host.startsWith("169.254.") || host.startsWith("192.168.") || /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) || /^f[cd][0-9a-f]{2}:/i.test(host) || /^fe80:/i.test(host)) {
+    throw new Error("Private or loopback URLs are not permitted on the remote MCP server. Pass a public HTTPS URL.");
+  }
+  return parsed.toString();
+}
+async function resolveImageInput(input, allowLocalFiles = true) {
   const trimmed = input.trim();
   if (isRemoteUrl(trimmed)) {
-    return { kind: "url", value: trimmed, mime: "image/jpeg" };
+    const safeUrl = allowLocalFiles ? trimmed : assertSafePublicUrl(trimmed);
+    return { kind: "url", value: safeUrl, mime: "image/jpeg" };
   }
   if (isDataUrl(trimmed)) {
     const match = trimmed.match(/^data:([^;]+);base64,(.+)$/i);
     if (match) {
       return { kind: "b64", value: match[2], mime: match[1] };
     }
+  }
+  if (!allowLocalFiles) {
+    throw new Error(
+      "Local file paths are not supported on the remote MCP server. Pass a public HTTPS image URL or a base64 data URI instead."
+    );
   }
   const buf = await readFile(trimmed);
   return { kind: "b64", value: buf.toString("base64"), mime: guessImageMime(trimmed) };
@@ -539,17 +566,20 @@ function ensureSeedancePromptTags(prompt, imageCount, videoCount, audioCount) {
 async function buildVideoRequest(opts) {
   const name = opts.model.trim();
   const lower = name.toLowerCase();
+  const allowLocalFiles = opts.allowLocalFiles !== false;
   const entry = await findCatalogEntry(name, opts.baseUrl);
   const protocolId = entry.protocol_id || "async-video-videos";
   const caps = entry.capabilities || {};
   const duration = Math.max(1, Math.min(60, Math.round(opts.duration ?? 8)));
   const aspectRatio = opts.aspectRatio || "16:9";
   const resolution = opts.resolution || "720p";
-  const resolvedImages = await Promise.all((opts.referenceImages || []).filter(Boolean).map(resolveImageInput));
+  const resolvedImages = await Promise.all(
+    (opts.referenceImages || []).filter(Boolean).map((item) => resolveImageInput(item, allowLocalFiles))
+  );
   const imgB64 = resolvedImages.filter((x) => x.kind === "b64");
   const imgUrls = resolvedImages.filter((x) => x.kind === "url").map((x) => x.value);
-  const vidUrls = (opts.referenceVideos || []).filter(Boolean);
-  const audUrls = (opts.referenceAudios || []).filter(Boolean);
+  const vidUrls = (opts.referenceVideos || []).filter(Boolean).map((u) => allowLocalFiles ? u : assertSafePublicUrl(u));
+  const audUrls = (opts.referenceAudios || []).filter(Boolean).map((u) => allowLocalFiles ? u : assertSafePublicUrl(u));
   if (NATIVE_ASSETS_MODELS.has(lower)) {
     const assets = [];
     for (const item of imgB64) {
@@ -660,7 +690,7 @@ async function buildVideoRequest(opts) {
     ...imgUrls
   ];
   if (lower === "minimax-h3-8s" && opts.lastFrameImage && allImages.length > 0) {
-    const lf = await resolveImageInput(opts.lastFrameImage);
+    const lf = await resolveImageInput(opts.lastFrameImage, allowLocalFiles);
     payload.first_frame = allImages[0];
     payload.last_frame = lf.kind === "url" ? lf.value : `data:${lf.mime};base64,${lf.value}`;
   } else if (allImages.length > 0) {
@@ -696,7 +726,8 @@ async function queryVideoTask(taskId, baseUrl, apiKey) {
   const base = normalizeBaseUrl(baseUrl);
   const key = resolveApiKey(apiKey);
   const resp = await fetch(`${base}/videos/${encodeURIComponent(taskId)}`, {
-    headers: { Authorization: `Bearer ${key}` }
+    headers: { Authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(3e4)
   });
   if (!resp.ok) {
     const text = await resp.text();
@@ -742,7 +773,8 @@ async function submitVideoTask(opts) {
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/json"
     },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(9e4)
   });
   if (!resp.ok) {
     throw new Error(`Video submission failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 500)}`);
@@ -788,7 +820,7 @@ async function submitVideoTask(opts) {
     if (status === "completed" || status === "succeeded") {
       const videoUrl = extractVideoUrl(taskData) || `${base}/videos/${taskId}/content`;
       let savedPath;
-      if (opts.saveToPath) {
+      if (opts.saveToPath && opts.allowLocalFiles !== false) {
         savedPath = await downloadVideoToFile(taskId, opts.saveToPath, videoUrl, base, key);
       }
       return {
@@ -812,7 +844,13 @@ async function submitVideoTask(opts) {
 async function generateOrEditImage(opts) {
   const base = normalizeBaseUrl(opts.baseUrl);
   const key = resolveApiKey(opts.apiKey);
+  const allowLocalFiles = opts.allowLocalFiles !== false;
   const sources = (opts.sourceImages || []).filter(Boolean).slice(0, 3);
+  if (!allowLocalFiles) {
+    for (const src of sources) {
+      assertSafePublicUrl(src);
+    }
+  }
   const size = opts.size || "1024x1024";
   let resp;
   if (sources.length === 0) {
@@ -828,7 +866,8 @@ async function generateOrEditImage(opts) {
         size,
         n: 1,
         response_format: "url"
-      })
+      }),
+      signal: AbortSignal.timeout(18e4)
     });
   } else {
     const allRemote = sources.every(isRemoteUrl);
@@ -845,7 +884,8 @@ async function generateOrEditImage(opts) {
           size,
           n: 1,
           images: sources
-        })
+        }),
+        signal: AbortSignal.timeout(18e4)
       });
     } else {
       const form = new FormData();
@@ -859,11 +899,17 @@ async function generateOrEditImage(opts) {
         let bytes;
         let mime = "image/png";
         if (isRemoteUrl(src)) {
-          const dl = await fetch(src);
-          if (!dl.ok) throw new Error(`Failed to fetch source image URL: ${src}`);
+          const safeSrc = allowLocalFiles ? src : assertSafePublicUrl(src);
+          const dl = await fetch(safeSrc, { signal: AbortSignal.timeout(3e4) });
+          if (!dl.ok) throw new Error(`Failed to fetch source image URL: ${safeSrc}`);
           bytes = new Uint8Array(await dl.arrayBuffer());
           mime = dl.headers.get("content-type") || "image/png";
         } else {
+          if (!allowLocalFiles) {
+            throw new Error(
+              "Local file paths are not supported on the remote MCP server. Pass a public HTTPS image URL instead."
+            );
+          }
           const buf = await readFile(src);
           bytes = Uint8Array.from(buf);
           mime = guessImageMime(src);
@@ -873,7 +919,8 @@ async function generateOrEditImage(opts) {
       resp = await fetch(`${base}/images/edits`, {
         method: "POST",
         headers: { Authorization: `Bearer ${key}` },
-        body: form
+        body: form,
+        signal: AbortSignal.timeout(18e4)
       });
     }
   }
@@ -886,7 +933,7 @@ async function generateOrEditImage(opts) {
     throw new Error(`Unexpected image response: ${JSON.stringify(body).slice(0, 400)}`);
   }
   let savedPath;
-  if (opts.saveToPath) {
+  if (opts.saveToPath && allowLocalFiles) {
     const resolved = path.resolve(opts.saveToPath);
     await mkdir(path.dirname(resolved), { recursive: true });
     if (first.b64_json) {
@@ -992,7 +1039,8 @@ async function queryAudioTask(taskId, baseUrl, apiKey) {
   const base = normalizeBaseUrl(baseUrl);
   const key = resolveApiKey(apiKey);
   const resp = await fetch(`${base}/audio/tasks/${encodeURIComponent(taskId)}`, {
-    headers: { Authorization: `Bearer ${key}` }
+    headers: { Authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(3e4)
   });
   if (!resp.ok) {
     throw new Error(`Query audio task ${taskId} failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 400)}`);
@@ -1037,7 +1085,8 @@ async function generateGeminiTts(opts) {
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/json"
     },
-    body: JSON.stringify(req.payload)
+    body: JSON.stringify(req.payload),
+    signal: AbortSignal.timeout(12e4)
   });
   if (!resp.ok) {
     throw new Error(`Gemini TTS failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 500)}`);
@@ -1052,7 +1101,7 @@ async function generateGeminiTts(opts) {
   const rateMatch = mime.match(/rate=(\d+)/i);
   const sampleRate = rateMatch ? Number(rateMatch[1]) : 24e3;
   let savedPath;
-  if (opts.saveToPath) {
+  if (opts.saveToPath && opts.allowLocalFiles !== false) {
     const resolved = path.resolve(opts.saveToPath);
     await mkdir(path.dirname(resolved), { recursive: true });
     const outBuf = resolved.toLowerCase().endsWith(".wav") ? pcmL16ToWav(pcm, sampleRate) : pcm;
@@ -1081,7 +1130,8 @@ async function submitAudioTask(opts) {
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/json"
     },
-    body: JSON.stringify(req.payload)
+    body: JSON.stringify(req.payload),
+    signal: AbortSignal.timeout(9e4)
   });
   if (!resp.ok) {
     throw new Error(`Audio submission failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 500)}`);
@@ -1112,7 +1162,7 @@ async function submitAudioTask(opts) {
     if (status === "completed" || status === "succeeded") {
       const audioUrl = extractAudioUrl(taskData) || `${base}/audio/tasks/${taskId}/content`;
       let savedPath;
-      if (opts.saveToPath) {
+      if (opts.saveToPath && opts.allowLocalFiles !== false) {
         savedPath = await downloadAudioToFile(taskId, opts.saveToPath, audioUrl, base, key);
       }
       return {
@@ -1155,7 +1205,7 @@ async function generateMusic(opts) {
       "Content-Type": "application/json"
     },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(6e5)
+    signal: AbortSignal.timeout(opts.timeoutMs ?? 6e5)
   });
   if (!resp.ok) {
     throw new Error(`Music generation failed (HTTP ${resp.status}): ${(await resp.text()).slice(0, 500)}`);
@@ -1179,6 +1229,7 @@ export {
   resolveApiKey,
   fetchModelCatalog,
   findCatalogEntry,
+  assertSafePublicUrl,
   buildVideoRequest,
   extractTaskId,
   extractVideoUrl,
