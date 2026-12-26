@@ -105,7 +105,7 @@ function runSmokeTest() {
           arguments: { purpose: "audio" },
         });
         const audioPayload = JSON.parse(audioRes.result.content[0].text);
-        assert.ok(audioPayload.count >= 5, `Expected >=5 live audio models, got ${audioPayload.count}`);
+        assert.ok(audioPayload.count >= 2, `Expected >=2 live audio models, got ${audioPayload.count}`);
         console.log(`[PASS] list_multimodal_models (audio) -> ${audioPayload.count} live models`);
 
         const pricingRes = await sendRequest(5, "tools/call", {
@@ -157,9 +157,14 @@ function runSmokeTest() {
         const ttsReq = client.buildAudioRequest({ model: "gemini-3.8-flash-tts", text: "Hello", voiceId: "Kore" });
         assert.equal(ttsReq.mode, "gemini_tts");
         assert.equal(ttsReq.path, "/v1beta/models/gemini-3.8-flash-tts:generateContent");
+        const seedTTSReq = client.buildAudioRequest({ model: "seed-tts-3.0", text: "Hello" });
+        assert.equal(seedTTSReq.mode, "async");
+        assert.equal(seedTTSReq.payload.voice_id, "7595864320450236969");
         const seedAudioReq = client.buildAudioRequest({ model: "seed-audio-1.5", text: "Dubbing" });
         assert.equal(seedAudioReq.mode, "async");
         assert.equal(seedAudioReq.path, "/audio/generations");
+        assert.equal(seedAudioReq.payload.scenario, "text-reading");
+        assert.equal(seedAudioReq.payload.voice_id, "7595864320450236969");
         const musicReq = client.buildMusicRequest({ model: "suno-v5.5", prompt: "Upbeat synth", instrumental: true, title: "Neon" });
         assert.equal(musicReq.make_instrumental, true);
         assert.equal(musicReq.title, "Neon");

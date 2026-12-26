@@ -59,7 +59,7 @@ node scripts/lxmone_cli.mjs image \
 
 ### 5. Generate Audio / TTS / AI Music
 ```bash
-node scripts/lxmone_cli.mjs audio --model seed-tts-3.0 --text "Welcome to lxmone.xyz"
+node scripts/lxmone_cli.mjs audio --model seed-tts-3.0 --voice 7595864320450236969 --text "Welcome to lxmone.xyz"
 node scripts/lxmone_cli.mjs audio-task --id <task_id> --out ./tts.mp3
 node scripts/lxmone_cli.mjs audio --model gemini-3.8-flash-tts --text "Hello world" --voice Kore --out ./tts.pcm
 node scripts/lxmone_cli.mjs music --model suno-v5.5 --prompt "Ambient cinematic synthwave" --title "Horizon"

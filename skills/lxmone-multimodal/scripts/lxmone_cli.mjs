@@ -212,8 +212,21 @@ async function cmdAudio(args) {
     console.log(JSON.stringify({ model, status: "completed", mime_type: inline.mimeType || "audio/l16", bytes: pcm.length, saved_path: args.out }, null, 2));
     return;
   }
+  const DEFAULT_SEED_VOICE_ID = "7595864320450236969";
   const payload = { model, prompt: text };
-  if (args.voice) payload.voice_id = args.voice;
+  const lowerModel = model.toLowerCase();
+  if (lowerModel === "seed-tts-3.0") {
+    payload.voice_id = args.voice || DEFAULT_SEED_VOICE_ID;
+  } else if (lowerModel === "seed-audio-1.5") {
+    payload.scenario = args.scenario || "text-reading";
+    if (args.voice) {
+      payload.voice_id = args.voice;
+    } else if (payload.scenario === "text-reading") {
+      payload.voice_id = DEFAULT_SEED_VOICE_ID;
+    }
+  } else if (args.voice) {
+    payload.voice_id = args.voice;
+  }
   const resp = await fetch(`${DEFAULT_BASE}/audio/generations`, {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
