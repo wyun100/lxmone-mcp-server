@@ -67,7 +67,8 @@ node scripts/lxmone_cli.mjs music --model suno-v5.5 --prompt "Ambient cinematic 
 
 ## Model Selection Quick Rules
 
-- **Character & costume consistency (with reference image):** `seedance2.5-720s` or `seedance2.5h` (up to 4K); `seedance2.5-480s` for fast preview.
+- **Flagship 4K & 50-asset multimodal video (Seedance 2.6):** `seedance-2.6` (720p `$0.0552/s`, 1080p `$0.0993/s`, 4K `$0.1214/s`), `seedance-2.6-flash` (from `$0.0398/s`), `seedance-2.6-flash-t` (`$0.7721` flat, public HTTPS URLs only), `seedance-2.6-g` (official relay + video extend/edit), `seedance-2.6-t` (`$1.4339` flat 4–30s 720p).
+- **Character & costume consistency (with local base64 reference image):** `seedance2.5-720s` or `seedance2.5h` (up to 4K); `seedance2.5-480s` for fast preview.
 - **Pure text-to-video, dynamic action, or 30s flat-rate clips:** `wan3.0-video` / `wan3.0-fixed`.
 - **Long single takes (30s–60s):** `pixverse-v7` (up to 60s, 2K + audio), `happywan` / `happywan-prime-fixed` (up to 45s, up to 70 URL refs), `kling-4.5-preview` (10–45s, 480p/1080p).
 - **Native dialogue, lip-sync, sound effects, or first/last frame transition:** `minimax-h3-8s` / `minimax-h3-15s` / `minimax-h3-30s`.

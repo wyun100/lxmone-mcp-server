@@ -172,7 +172,30 @@ function runSmokeTest() {
           () => client.buildVideoRequest({ model: "kling-4.5-preview", prompt: "x", referenceImages: ["data:image/png;base64,AAAA"] }),
           /HTTPS URLs/i
         );
-        console.log("[PASS] unit builders (WAV, grok Protocol A 1s, happywan seconds, audio/TTS/music, URL-only guard)");
+        const s26Req = await client.buildVideoRequest({
+          model: "seedance-2.6",
+          prompt: "cinematic 4K drone shot",
+          duration: 10,
+          aspectRatio: "16:9",
+          resolution: "4K",
+        });
+        assert.equal(s26Req.endpoint, "/videos");
+        assert.equal(s26Req.payload.seconds, 10);
+        assert.equal(s26Req.payload.resolution, "4K");
+        const s26FlashT = await client.buildVideoRequest({
+          model: "seedance-2.6-flash-t",
+          prompt: "flat-rate 15s clip",
+          duration: 15,
+          aspectRatio: "9:16",
+          resolution: "720p",
+          referenceImages: ["https://cdn.example.com/ref.jpg"],
+        });
+        assert.equal(s26FlashT.payload.seconds, 15);
+        await assert.rejects(
+          () => client.buildVideoRequest({ model: "seedance-2.6-flash-t", prompt: "x", referenceImages: ["data:image/png;base64,AAAA"] }),
+          /HTTPS URLs/i
+        );
+        console.log("[PASS] unit builders (WAV, grok Protocol A 1s, happywan seconds, Seedance 2.6 family, audio/TTS/music, URL-only guard)");
 
         child.kill();
         resolve();

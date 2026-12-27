@@ -33,6 +33,7 @@ var URL_ONLY_REFERENCE_MODELS = /* @__PURE__ */ new Set([
   "muse2-video-c",
   "wan3.0-fixed",
   "wan3-720",
+  "seedance-2.6-flash-t",
   "seedance2.5-1",
   "seedance2.5-w",
   "seedance2.5v",
@@ -51,6 +52,91 @@ var H3_TIER_MODELS = /* @__PURE__ */ new Set([
   "minimax-h3-30s"
 ]);
 var FALLBACK_MODELS = [
+  {
+    name: "seedance-2.6",
+    purpose: "video",
+    family: "seedance",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Seedance 2.6 per-second value line (5-30s, 720p $0.0552/s / 1080p $0.0993/s / 4K $0.1214/s, up to 30 images / 10 videos / 10 audios, total <=50, native audio)",
+    capabilities: {
+      resolutions: ["720p", "1080p", "4K"],
+      min_seconds: 5,
+      max_seconds: 30,
+      audio_output: true,
+      reference_images: true,
+      reference_videos: true,
+      reference_audios: true
+    }
+  },
+  {
+    name: "seedance-2.6-flash",
+    purpose: "video",
+    family: "seedance",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Seedance 2.6 Flash fast per-second line (4-30s, 480p $0.0398/s / 720p $0.0486/s / 1080p $0.0993/s, up to 10 images / 5 videos / 5 audios, total <=20)",
+    capabilities: {
+      resolutions: ["480p", "720p", "1080p"],
+      min_seconds: 4,
+      max_seconds: 30,
+      audio_output: false,
+      reference_images: true,
+      reference_videos: true,
+      reference_audios: true
+    }
+  },
+  {
+    name: "seedance-2.6-flash-t",
+    purpose: "video",
+    family: "seedance",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Seedance 2.6 Flash flat-rate line ($0.7721/req, 4-30s, 480p/720p, up to 10 public HTTPS images + 5 audios; no ref video or F/L frames)",
+    capabilities: {
+      resolutions: ["480p", "720p"],
+      min_seconds: 4,
+      max_seconds: 30,
+      audio_output: false,
+      reference_images: true,
+      reference_videos: false,
+      reference_audios: true
+    }
+  },
+  {
+    name: "seedance-2.6-g",
+    purpose: "video",
+    family: "seedance",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Seedance 2.6 official-relay line (4-30s, 720p/1080p/4K from $0.0993/s, first/last frames, video extend/edit, up to 50 multimodal assets)",
+    capabilities: {
+      resolutions: ["720p", "1080p", "4K"],
+      min_seconds: 4,
+      max_seconds: 30,
+      audio_output: false,
+      reference_images: true,
+      reference_videos: true,
+      reference_audios: true
+    }
+  },
+  {
+    name: "seedance-2.6-t",
+    purpose: "video",
+    family: "seedance",
+    protocol_id: "async-video-videos",
+    available: true,
+    description: "Seedance 2.6 flat-rate 720p line ($1.4339/req, 4-30s, first/last frames, up to 50 multimodal assets, native audio)",
+    capabilities: {
+      resolutions: ["720p"],
+      min_seconds: 4,
+      max_seconds: 30,
+      audio_output: true,
+      reference_images: true,
+      reference_videos: true,
+      reference_audios: true
+    }
+  },
   {
     name: "seedance2.5-720s",
     purpose: "video",
@@ -676,7 +762,20 @@ async function buildVideoRequest(opts) {
     );
   }
   const endpoint = protocolId === "async-video-generations" ? "/videos/generations" : "/videos";
-  const useSeconds = H3_TIER_MODELS.has(lower) || ["seedance2.5h", "seedance2.5v", "seedance2.5n", "omni-flash-720p", "happywan", "happywan-prime", "happywan-prime-fixed"].includes(lower);
+  const useSeconds = H3_TIER_MODELS.has(lower) || [
+    "seedance-2.6",
+    "seedance-2.6-flash",
+    "seedance-2.6-flash-t",
+    "seedance-2.6-g",
+    "seedance-2.6-t",
+    "seedance2.5h",
+    "seedance2.5v",
+    "seedance2.5n",
+    "omni-flash-720p",
+    "happywan",
+    "happywan-prime",
+    "happywan-prime-fixed"
+  ].includes(lower);
   const durationKey = useSeconds ? "seconds" : protocolId === "async-video-generations" ? "duration_seconds" : "duration";
   const payload = {
     model: name,

@@ -25,7 +25,7 @@ import {
   resolveApiKey,
   submitAudioTask,
   submitVideoTask
-} from "./chunk-VASTI3UJ.js";
+} from "./chunk-64QBPEFL.js";
 export {
   DEFAULT_BASE_URL,
   assertSafePublicUrl,

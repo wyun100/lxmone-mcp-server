@@ -13,7 +13,7 @@ import {
   queryVideoTask,
   submitAudioTask,
   submitVideoTask
-} from "./chunk-VASTI3UJ.js";
+} from "./chunk-64QBPEFL.js";
 
 // src/server.ts
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -183,7 +183,7 @@ function createLxmoneServer(options) {
       description: "Submit a billable async AI video generation job to lxmone.xyz (Seedance 2.5/2.6, Wan 3.0, MiniMax H3, Kling 4.5 Preview, PixVerse v7, HappyWan, Grok Imagine 1.5). Automatically adapts Protocol A (/v1/videos) vs Protocol B (/v1/videos/generations), base64-encodes local reference images where supported (stdio mode), and injects Seedance 2.5 @image1 tags. Requires API key. Prefer wait=false and poll via get_video_task.",
       inputSchema: {
         model: z.string().default("seedance2.5-720s").describe(
-          "Live video model ID from list_multimodal_models (e.g. seedance2.5-720s, seedance2.5h, wan3.0-video, wan3.0-fixed, minimax-h3-8s, kling-4.5-preview, pixverse-v7, happywan)"
+          "Live video model ID from list_multimodal_models (e.g. seedance-2.6, seedance-2.6-flash, seedance-2.6-t, seedance2.5-720s, seedance2.5h, wan3.0-video, wan3.0-fixed, minimax-h3-8s, kling-4.5-preview, pixverse-v7, happywan)"
         ),
         prompt: z.string().min(1).describe("Detailed scene, subject action, camera motion, and lighting prompt"),
         duration: z.number().int().min(1).max(60).default(8).describe("Target clip duration in seconds (1-60 depending on model)"),
@@ -368,13 +368,13 @@ function createLxmoneServer(options) {
       } else if (/action|fight|motion|camera|chase|武打|动作|运镜|大动态/.test(q)) {
         recommendedModel = budget_priority === "quality" ? "wan3.0-fixed" : "wan3.0-video";
         rationale = "Wan 3.0 handles dynamic camera movements, physical motion, and photorealistic portraits reliably (use wan3.0-fixed for 15-30s flat-rate predictability).";
+      } else if (/4k|ultra.?hd/.test(q) || budget_priority === "quality") {
+        recommendedModel = "seedance-2.6";
+        rationale = "Seedance 2.6 delivers native audio-video up to 4K ($0.1214/sec) and 5-30s duration with up to 50 multimodal reference assets (30 images / 10 videos / 10 audios).";
       } else if (budget_priority === "fast_cheap") {
-        recommendedModel = "seedance2.5-480s";
-        rationale = "Seedance 2.5 480s provides low-cost fast preview iteration before upgrading winning shots to seedance2.5-720s or seedance2.5h.";
+        recommendedModel = "seedance-2.6-flash";
+        rationale = "Seedance 2.6 Flash offers fast 4-30s iteration from $0.0398/sec (480p) before upgrading winning shots to seedance-2.6 (4K) or seedance-2.6-t ($1.4339 flat up to 30s).";
         duration = 5;
-      } else if (budget_priority === "quality") {
-        recommendedModel = "seedance2.5h";
-        rationale = "Seedance 2.5 High-Definition supports up to 1080p/4K and 30s multi-reference character fidelity.";
       }
       if (/landscape|youtube|cinema|16:9|横屏|电影/.test(q)) {
         aspectRatio = "16:9";

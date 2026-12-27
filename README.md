@@ -16,7 +16,7 @@
   - `list_multimodal_models` *(no API key required)* — Live catalog sync from `https://lxmone.xyz/api/v1/docs/model-catalog` (99+ online models, filterable by `video` / `image` / `audio` / `language` / family).
   - `get_model_pricing` *(no API key required)* — Live pay-as-you-go USD pricing lookup (per-second, flat per-clip, per-image, per-1M tokens) from `https://lxmone.xyz/model-plaza`.
   - `recommend_video_workflow` *(no API key required)* — Recommends the best live model & parameters for short-drama consistency, 30s–60s long single takes, dialogue/SFX, action motion, or fast previews.
-  - `generate_video` — Unified submission across Protocol A (`/v1/videos`) and Protocol B (`/v1/videos/generations`), supporting `360p`–`4K`, `1–60s` durations (`seedance2.5-720s`, `seedance2.5h`, `wan3.0-video`, `wan3.0-fixed`, `minimax-h3-8s`/`15s`/`30s`, `kling-4.5-preview`, `pixverse-v7`, `happywan`, `happywan-prime-fixed`, `grok-imagine-video-1.5`, `gemini-omni-1.2-flash`), auto-encoding local image files to base64 where supported, and auto-injecting Seedance 2.5 `@image1` tags.
+  - `generate_video` — Unified submission across Protocol A (`/v1/videos`) and Protocol B (`/v1/videos/generations`), supporting `360p`–`4K`, `1–60s` durations (`seedance-2.6`, `seedance-2.6-flash`, `seedance-2.6-flash-t`, `seedance-2.6-g`, `seedance-2.6-t`, `seedance2.5-720s`, `seedance2.5h`, `wan3.0-video`, `wan3.0-fixed`, `minimax-h3-8s`/`15s`/`30s`, `kling-4.5-preview`, `pixverse-v7`, `happywan`, `happywan-prime-fixed`, `grok-imagine-video-1.5`, `gemini-omni-1.2-flash`), auto-encoding local image files to base64 where supported, and auto-injecting Seedance 2.5 `@image1` tags.
   - `get_video_task` — Safe async polling & MP4 download by `task_id` without double-billing.
   - `generate_image` — Text-to-image (`/v1/images/generations`) & multi-image reference editing (`/v1/images/edits`) with `gpt-image-2.6`, `gpt-image-2.6-flare`, `seedream-5.5`, `nano-banana-3`, and `Midjourney-v8.2`.
   - `generate_audio` — Speech, dubbing & TTS via `seed-tts-3.0`, `seed-audio-1.5` (`/v1/audio/generations`), and `gemini-3.8-flash-tts` (`/v1beta` raw PCM, auto-wrapped to WAV when saving `.wav`).
@@ -24,6 +24,16 @@
   - `generate_music` — Synchronous AI music via `suno-v5.5` or `minimax-music-3` (600s timeout, zero automatic retry).
 - **2-in-1 Agent Skill Included**: Ships with [`skills/lxmone-multimodal/SKILL.md`](./skills/lxmone-multimodal/SKILL.md) + a zero-dependency Node 18+ CLI helper so you can install it directly with `npx skills add wyun100/lxmone-mcp-server`.
 - **Dual Transport (`Streamable HTTP` + `stdio`) & Docker Ready**: Connect directly to **`https://lxmone.xyz/mcp`** with zero installation (Cursor / Claude / Smithery / Glama), or run locally via `npx -y lxmone-mcp-server` / Docker.
+
+### Seedance 2.6 Live Lines (Protocol A `/v1/videos`)
+
+| Model ID | Duration & Resolution | Live USD Pricing | Notes & Docs |
+| --- | --- | --- | --- |
+| `seedance-2.6` | 5–30s · 720p / 1080p / 4K | `$0.0552/s` (720p) · `$0.0993/s` (1080p) · `$0.1214/s` (4K) | Up to 50 assets, native audio · [Docs](https://lxmone.xyz/models/seedance-2-6-api) |
+| `seedance-2.6-flash` | 4–30s · 480p / 720p / 1080p | From `$0.0398/s` (480p) · `$0.0486/s` (720p) | Fast iteration, up to 20 assets · [Docs](https://lxmone.xyz/models/seedance-2-6-flash-api) |
+| `seedance-2.6-flash-t` | 4–30s · 480p / 720p | `$0.7721` flat / request | Public HTTPS URLs only (10 img + 5 aud) · [Docs](https://lxmone.xyz/models/seedance-2-6-flash-t-api) |
+| `seedance-2.6-g` | 4–30s · 720p / 1080p / 4K | From `$0.0993/s` (720p) | Official relay + video extend/edit · [Docs](https://lxmone.xyz/models/seedance-2-6-g-api) |
+| `seedance-2.6-t` | 4–30s · fixed 720p | `$1.4339` flat / request | Flat-rate up to 30s, 50 assets, native audio · [Docs](https://lxmone.xyz/models/seedance-2-6-t-api) |
 
 ---
 
