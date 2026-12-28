@@ -140,6 +140,18 @@ Visit our listing on the [Glama MCP Server Directory](https://glama.ai/mcp/serve
 
 ---
 
+## Official `lxmone.xyz` Open-Source Ecosystem
+
+| Integration | Install / Live Listing | Source Repository |
+| --- | --- | --- |
+| **Dify Marketplace Plugin** | [Official Dify Marketplace](https://marketplace.dify.ai/plugin/wyun100/lxmone_video_api) | [wyun100/dify-plugin-lxmone](https://github.com/wyun100/dify-plugin-lxmone) |
+| **ComfyUI Custom Nodes + 4K Workflows** | `comfy node install comfyui-wanyou-api` · [Civitai](https://civitai.com/models/3096791) | [wyun100/ComfyUI-WanYou-API](https://github.com/wyun100/ComfyUI-WanYou-API) |
+| **n8n Community Node & Templates** | `npm install n8n-nodes-lxmone` | [wyun100/n8n-nodes-lxmone](https://github.com/wyun100/n8n-nodes-lxmone) |
+| **Open WebUI Video & Image Tool** | [Open WebUI Community](https://openwebui.com/) | [wyun100/openwebui-lxmone-video](https://github.com/wyun100/openwebui-lxmone-video) |
+| **Seedance 2.6 Python / TS / cURL Examples** | [Cost Calculator](https://lxmone.xyz/tools/ai-video-api-cost-calculator?utm_source=github) | [wyun100/seedance-2.6-api-examples](https://github.com/wyun100/seedance-2.6-api-examples) |
+
+---
+
 ## Development & Smoke Test
 
 ```bash
