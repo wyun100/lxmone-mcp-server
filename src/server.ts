@@ -554,7 +554,12 @@ export function createLxmoneServer(options: CreateLxmoneServerOptions): McpServe
       if (!auth.ok) return auth.response;
       try {
         if (isRemote) {
-          for (const u of [...(args.reference_images || []), ...(args.reference_videos || []), ...(args.reference_audios || [])]) {
+          for (const u of [
+            ...(args.reference_images || []),
+            ...(args.reference_videos || []),
+            ...(args.reference_audios || []),
+            args.callback_url || "",
+          ]) {
             if (u) assertSafePublicUrl(u);
           }
         }

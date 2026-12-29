@@ -13,7 +13,7 @@ import {
   queryVideoTask,
   submitAudioTask,
   submitVideoTask
-} from "./chunk-64QBPEFL.js";
+} from "./chunk-A56LM5RS.js";
 
 // src/server.ts
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -442,7 +442,12 @@ function createLxmoneServer(options) {
       if (!auth.ok) return auth.response;
       try {
         if (isRemote) {
-          for (const u of [...args.reference_images || [], ...args.reference_videos || [], ...args.reference_audios || []]) {
+          for (const u of [
+            ...args.reference_images || [],
+            ...args.reference_videos || [],
+            ...args.reference_audios || [],
+            args.callback_url || ""
+          ]) {
             if (u) assertSafePublicUrl(u);
           }
         }

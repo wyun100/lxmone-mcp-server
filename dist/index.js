@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import {
   createLxmoneServer
-} from "./chunk-HQ5ORVFQ.js";
-import "./chunk-64QBPEFL.js";
+} from "./chunk-6T3S6OU7.js";
+import "./chunk-A56LM5RS.js";
 
 // src/index.ts
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";

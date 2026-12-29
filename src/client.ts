@@ -1,8 +1,55 @@
+import { createHash } from "node:crypto";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
+import {
+  UnsafePublicUrlError,
+  assertSafePublicUrl,
+  assertSafePublicUrlAsync,
+  isBlockedIp,
+  safeFetchPublicImage,
+} from "./ssrf.js";
+
+export {
+  UnsafePublicUrlError,
+  assertSafePublicUrl,
+  assertSafePublicUrlAsync,
+  isBlockedIp,
+  safeFetchPublicImage,
+};
 
 export const DEFAULT_BASE_URL = "https://lxmone.xyz/v1";
 const CATALOG_CACHE_TTL_MS = 60_000;
+const REMOTE_API_KEY_CACHE_TTL_MS = 60_000;
+const REMOTE_API_KEY_CACHE_MAX_ENTRIES = 500;
+const remoteApiKeyValidCache = new Map<string, number>();
+
+async function verifyRemoteApiKey(baseUrl: string, apiKey: string): Promise<void> {
+  const trimmed = (apiKey || "").trim();
+  if (!trimmed) {
+    throw new Error("Request failed (HTTP 401): API key is required");
+  }
+  const cacheKey = createHash("sha256").update(`${baseUrl}\0${trimmed}`).digest("hex");
+  const now = Date.now();
+  const cachedUntil = remoteApiKeyValidCache.get(cacheKey);
+  if (cachedUntil && cachedUntil > now) {
+    return;
+  }
+
+  const resp = await fetch(`${baseUrl}/models`, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${trimmed}` },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!resp.ok) {
+    const errText = (await resp.text()).slice(0, 300);
+    throw new Error(`Image request failed (HTTP ${resp.status}): ${errText}`);
+  }
+  if (remoteApiKeyValidCache.size >= REMOTE_API_KEY_CACHE_MAX_ENTRIES) {
+    const oldestKey = remoteApiKeyValidCache.keys().next().value;
+    if (oldestKey) remoteApiKeyValidCache.delete(oldestKey);
+  }
+  remoteApiKeyValidCache.set(cacheKey, now + REMOTE_API_KEY_CACHE_TTL_MS);
+}
 
 export interface CatalogModel {
   name: string;
@@ -682,36 +729,6 @@ function isDataUrl(input: string): boolean {
   return /^data:/i.test(input.trim());
 }
 
-export function assertSafePublicUrl(rawUrl: string): string {
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl.trim());
-  } catch {
-    throw new Error(`Invalid URL: ${rawUrl}`);
-  }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw new Error(`Unsupported URL scheme '${parsed.protocol}'. Use a public https:// URL.`);
-  }
-  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (
-    host === "localhost" ||
-    host === "0.0.0.0" ||
-    host === "::1" ||
-    host.endsWith(".local") ||
-    host.endsWith(".internal") ||
-    host.startsWith("127.") ||
-    host.startsWith("10.") ||
-    host.startsWith("169.254.") ||
-    host.startsWith("192.168.") ||
-    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
-    /^f[cd][0-9a-f]{2}:/i.test(host) ||
-    /^fe80:/i.test(host)
-  ) {
-    throw new Error("Private or loopback URLs are not permitted on the remote MCP server. Pass a public HTTPS URL.");
-  }
-  return parsed.toString();
-}
-
 async function resolveImageInput(input: string, allowLocalFiles = true): Promise<{ kind: "url" | "b64"; value: string; mime: string }> {
   const trimmed = input.trim();
   if (isRemoteUrl(trimmed)) {
@@ -1037,7 +1054,25 @@ export async function downloadVideoToFile(
 export async function submitVideoTask(opts: VideoGenerateOptions): Promise<Record<string, unknown>> {
   const base = normalizeBaseUrl(opts.baseUrl);
   const key = resolveApiKey(opts.apiKey);
+  const allowLocalFiles = opts.allowLocalFiles !== false;
   const { endpoint, payload } = await buildVideoRequest(opts);
+
+  if (!allowLocalFiles) {
+    const remoteUrls = [
+      ...(opts.referenceImages || []),
+      ...(opts.referenceVideos || []),
+      ...(opts.referenceAudios || []),
+      opts.lastFrameImage || "",
+    ]
+      .map((u) => u.trim())
+      .filter((u) => u && isRemoteUrl(u));
+    if (remoteUrls.length > 0) {
+      await verifyRemoteApiKey(base, key);
+      for (const u of remoteUrls) {
+        await assertSafePublicUrlAsync(u);
+      }
+    }
+  }
 
   const resp = await fetch(`${base}${endpoint}`, {
     method: "POST",
@@ -1139,7 +1174,16 @@ export async function generateOrEditImage(opts: ImageGenerateOptions): Promise<R
   const sources = (opts.sourceImages || []).filter(Boolean).slice(0, 3);
   if (!allowLocalFiles) {
     for (const src of sources) {
-      assertSafePublicUrl(src);
+      if (isRemoteUrl(src)) {
+        assertSafePublicUrl(src);
+      } else {
+        throw new Error(
+          "Local file paths are not supported on the remote MCP server. Pass a public HTTPS image URL instead."
+        );
+      }
+    }
+    if (sources.length > 0) {
+      await verifyRemoteApiKey(base, key);
     }
   }
   const size = opts.size || "1024x1024";
@@ -1164,6 +1208,11 @@ export async function generateOrEditImage(opts: ImageGenerateOptions): Promise<R
   } else {
     const allRemote = sources.every(isRemoteUrl);
     if (allRemote && opts.model.trim().toLowerCase() !== "gpt-image-2a") {
+      if (!allowLocalFiles) {
+        for (const src of sources) {
+          await assertSafePublicUrlAsync(src);
+        }
+      }
       resp = await fetch(`${base}/images/edits`, {
         method: "POST",
         headers: {
@@ -1191,11 +1240,17 @@ export async function generateOrEditImage(opts: ImageGenerateOptions): Promise<R
         let bytes: Uint8Array<ArrayBuffer>;
         let mime = "image/png";
         if (isRemoteUrl(src)) {
-          const safeSrc = allowLocalFiles ? src : assertSafePublicUrl(src);
-          const dl = await fetch(safeSrc, { signal: AbortSignal.timeout(30_000) });
-          if (!dl.ok) throw new Error(`Failed to fetch source image URL: ${safeSrc}`);
-          bytes = new Uint8Array(await dl.arrayBuffer());
-          mime = dl.headers.get("content-type") || "image/png";
+          if (!allowLocalFiles) {
+            const safeSrc = assertSafePublicUrl(src);
+            const downloaded = await safeFetchPublicImage(safeSrc);
+            bytes = downloaded.bytes;
+            mime = downloaded.mime;
+          } else {
+            const dl = await fetch(src, { signal: AbortSignal.timeout(30_000) });
+            if (!dl.ok) throw new Error(`Failed to fetch source image URL: ${src}`);
+            bytes = new Uint8Array(await dl.arrayBuffer());
+            mime = dl.headers.get("content-type") || "image/png";
+          }
         } else {
           if (!allowLocalFiles) {
             throw new Error(
@@ -1469,6 +1524,26 @@ export async function submitAudioTask(opts: AudioGenerateOptions): Promise<Recor
 
   const base = normalizeBaseUrl(opts.baseUrl);
   const key = resolveApiKey(opts.apiKey);
+  const allowLocalFiles = opts.allowLocalFiles !== false;
+  if (!allowLocalFiles) {
+    const remoteUrls = [
+      ...(opts.referenceImages || []),
+      ...(opts.referenceVideos || []),
+      ...(opts.referenceAudios || []),
+      opts.callbackUrl || "",
+    ]
+      .map((u) => u.trim())
+      .filter(Boolean);
+    for (const u of remoteUrls) {
+      assertSafePublicUrl(u);
+    }
+    if (remoteUrls.length > 0) {
+      await verifyRemoteApiKey(base, key);
+      for (const u of remoteUrls) {
+        await assertSafePublicUrlAsync(u);
+      }
+    }
+  }
   const resp = await fetch(`${base}${req.path}`, {
     method: "POST",
     headers: {

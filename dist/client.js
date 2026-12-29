@@ -1,6 +1,8 @@
 import {
   DEFAULT_BASE_URL,
+  UnsafePublicUrlError,
   assertSafePublicUrl,
+  assertSafePublicUrlAsync,
   buildAudioRequest,
   buildMusicRequest,
   buildVideoRequest,
@@ -16,6 +18,7 @@ import {
   generateGeminiTts,
   generateMusic,
   generateOrEditImage,
+  isBlockedIp,
   normalizeBaseUrl,
   originFromBaseUrl,
   pcmL16ToWav,
@@ -23,12 +26,15 @@ import {
   queryAudioTask,
   queryVideoTask,
   resolveApiKey,
+  safeFetchPublicImage,
   submitAudioTask,
   submitVideoTask
-} from "./chunk-64QBPEFL.js";
+} from "./chunk-A56LM5RS.js";
 export {
   DEFAULT_BASE_URL,
+  UnsafePublicUrlError,
   assertSafePublicUrl,
+  assertSafePublicUrlAsync,
   buildAudioRequest,
   buildMusicRequest,
   buildVideoRequest,
@@ -44,6 +50,7 @@ export {
   generateGeminiTts,
   generateMusic,
   generateOrEditImage,
+  isBlockedIp,
   normalizeBaseUrl,
   originFromBaseUrl,
   pcmL16ToWav,
@@ -51,6 +58,7 @@ export {
   queryAudioTask,
   queryVideoTask,
   resolveApiKey,
+  safeFetchPublicImage,
   submitAudioTask,
   submitVideoTask
 };

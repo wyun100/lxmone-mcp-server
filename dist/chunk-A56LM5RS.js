@@ -1,8 +1,346 @@
 // src/client.ts
+import { createHash } from "crypto";
 import { readFile, writeFile, mkdir } from "fs/promises";
 import path from "path";
+
+// src/ssrf.ts
+import dns from "dns/promises";
+import http from "http";
+import https from "https";
+import net from "net";
+var PRIVATE_OR_LOOPBACK_ERROR = "Private or loopback URLs are not permitted on the remote MCP server. Pass a public HTTPS URL.";
+var URL_CREDENTIALS_ERROR = "Credentials in URLs are not permitted on the remote MCP server. Pass a public HTTPS URL.";
+var FETCH_IMAGE_GENERIC_ERROR = "Failed to fetch public source image URL.";
+var UnsafePublicUrlError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "UnsafePublicUrlError";
+  }
+};
+function createBlockedIpv4List() {
+  const list = new net.BlockList();
+  list.addSubnet("0.0.0.0", 8, "ipv4");
+  list.addSubnet("10.0.0.0", 8, "ipv4");
+  list.addSubnet("100.64.0.0", 10, "ipv4");
+  list.addSubnet("127.0.0.0", 8, "ipv4");
+  list.addSubnet("169.254.0.0", 16, "ipv4");
+  list.addSubnet("172.16.0.0", 12, "ipv4");
+  list.addSubnet("192.0.0.0", 24, "ipv4");
+  list.addSubnet("192.0.2.0", 24, "ipv4");
+  list.addSubnet("192.88.99.0", 24, "ipv4");
+  list.addSubnet("192.168.0.0", 16, "ipv4");
+  list.addSubnet("198.18.0.0", 15, "ipv4");
+  list.addSubnet("198.51.100.0", 24, "ipv4");
+  list.addSubnet("203.0.113.0", 24, "ipv4");
+  list.addSubnet("224.0.0.0", 4, "ipv4");
+  list.addSubnet("240.0.0.0", 4, "ipv4");
+  return list;
+}
+function createBlockedIpv6List() {
+  const list = new net.BlockList();
+  list.addSubnet("::", 96, "ipv6");
+  list.addSubnet("::ffff:0:0", 96, "ipv6");
+  list.addSubnet("::ffff:0:0:0", 96, "ipv6");
+  list.addSubnet("64:ff9b::", 96, "ipv6");
+  list.addSubnet("64:ff9b:1::", 48, "ipv6");
+  list.addSubnet("100::", 64, "ipv6");
+  list.addSubnet("2001::", 32, "ipv6");
+  list.addSubnet("2001:2::", 48, "ipv6");
+  list.addSubnet("2001:10::", 28, "ipv6");
+  list.addSubnet("2001:20::", 28, "ipv6");
+  list.addSubnet("2001:db8::", 32, "ipv6");
+  list.addSubnet("2002::", 16, "ipv6");
+  list.addSubnet("fc00::", 7, "ipv6");
+  list.addSubnet("fe80::", 10, "ipv6");
+  list.addSubnet("fec0::", 10, "ipv6");
+  list.addSubnet("ff00::", 8, "ipv6");
+  return list;
+}
+var BLOCKED_IPV4_LIST = createBlockedIpv4List();
+var BLOCKED_IPV6_LIST = createBlockedIpv6List();
+function isBlockedIp(rawIp) {
+  const clean = rawIp.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (!clean || clean.includes("%")) {
+    return true;
+  }
+  const family = net.isIP(clean);
+  if (family === 4) {
+    return BLOCKED_IPV4_LIST.check(clean, "ipv4");
+  }
+  if (family === 6) {
+    return BLOCKED_IPV6_LIST.check(clean, "ipv6");
+  }
+  return true;
+}
+function normalizeHostname(rawHostname) {
+  const stripped = rawHostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (!stripped || stripped.includes("%")) {
+    throw new UnsafePublicUrlError(PRIVATE_OR_LOOPBACK_ERROR);
+  }
+  const host = stripped.replace(/\.+$/, "");
+  if (!host) {
+    throw new UnsafePublicUrlError(PRIVATE_OR_LOOPBACK_ERROR);
+  }
+  return host;
+}
+function isBlockedHostname(host) {
+  return host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".home.arpa") || host === "metadata" || host === "metadata.google.internal";
+}
+function assertSafePublicUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    throw new UnsafePublicUrlError(`Invalid URL: ${rawUrl}`);
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new UnsafePublicUrlError(
+      `Unsupported URL scheme '${parsed.protocol}'. Use a public https:// URL.`
+    );
+  }
+  if (parsed.username !== "" || parsed.password !== "") {
+    throw new UnsafePublicUrlError(URL_CREDENTIALS_ERROR);
+  }
+  const host = normalizeHostname(parsed.hostname);
+  if (isBlockedHostname(host)) {
+    throw new UnsafePublicUrlError(PRIVATE_OR_LOOPBACK_ERROR);
+  }
+  if (net.isIP(host) !== 0) {
+    if (isBlockedIp(host)) {
+      throw new UnsafePublicUrlError(PRIVATE_OR_LOOPBACK_ERROR);
+    }
+  }
+  return parsed.toString();
+}
+async function defaultLookupAll(host) {
+  const results = await dns.lookup(host, { all: true, verbatim: true });
+  return results.filter((r) => r.family === 4 || r.family === 6).map((r) => ({ address: r.address, family: r.family }));
+}
+async function resolveAndValidatePublicHost(rawUrl, lookupFn = defaultLookupAll) {
+  const safeStr = assertSafePublicUrl(rawUrl);
+  const parsed = new URL(safeStr);
+  const host = normalizeHostname(parsed.hostname);
+  const ipFamily = net.isIP(host);
+  if (ipFamily === 4 || ipFamily === 6) {
+    if (isBlockedIp(host)) {
+      throw new UnsafePublicUrlError(PRIVATE_OR_LOOPBACK_ERROR);
+    }
+    return { url: parsed, host, address: host, family: ipFamily };
+  }
+  let records;
+  try {
+    records = await lookupFn(host);
+  } catch {
+    throw new Error(FETCH_IMAGE_GENERIC_ERROR);
+  }
+  if (!Array.isArray(records) || records.length === 0) {
+    throw new Error(FETCH_IMAGE_GENERIC_ERROR);
+  }
+  for (const rec of records) {
+    if (isBlockedIp(rec.address)) {
+      throw new UnsafePublicUrlError(PRIVATE_OR_LOOPBACK_ERROR);
+    }
+  }
+  const preferred = records.find((r) => r.family === 4) || records[0];
+  return {
+    url: parsed,
+    host,
+    address: preferred.address,
+    family: preferred.family
+  };
+}
+async function assertSafePublicUrlAsync(rawUrl, lookupFn = defaultLookupAll) {
+  const resolved = await resolveAndValidatePublicHost(rawUrl, lookupFn);
+  return resolved.url.toString();
+}
+function isDisallowedImageContentType(contentType) {
+  const normalized = contentType.split(";")[0].trim().toLowerCase();
+  if (!normalized) return false;
+  if (normalized.startsWith("image/")) return false;
+  if (normalized === "application/octet-stream" || normalized === "binary/octet-stream") return false;
+  return normalized.startsWith("text/") || normalized === "application/json" || normalized === "application/xml" || normalized === "application/xhtml+xml" || normalized.endsWith("+json") || normalized.endsWith("+xml");
+}
+function requestSingleHop(resolved, timeoutMs, maxBytes) {
+  return new Promise((resolve, reject) => {
+    const isHttps = resolved.url.protocol === "https:";
+    const transport = isHttps ? https : http;
+    const port = resolved.url.port ? Number(resolved.url.port) : isHttps ? 443 : 80;
+    const pathAndQuery = `${resolved.url.pathname || "/"}${resolved.url.search || ""}`;
+    const isLiteralIp = net.isIP(resolved.host) !== 0;
+    let settled = false;
+    let timer;
+    const finish = (err, value) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (err) reject(err);
+      else resolve(value);
+    };
+    const pinnedLookup = (_hostname, options, callback) => {
+      const cb = typeof options === "function" ? options : callback;
+      const wantsAll = typeof options === "object" && options !== null && options.all === true;
+      if (wantsAll) {
+        cb(null, [{ address: resolved.address, family: resolved.family }]);
+      } else {
+        cb(null, resolved.address, resolved.family);
+      }
+    };
+    const req = transport.request(
+      {
+        hostname: resolved.host,
+        port,
+        path: pathAndQuery,
+        method: "GET",
+        headers: {
+          Host: resolved.url.host,
+          "User-Agent": "lxmone-mcp-server/0.3.0",
+          Accept: "image/*,*/*;q=0.8"
+        },
+        servername: isHttps && !isLiteralIp ? resolved.host : void 0,
+        lookup: pinnedLookup
+      },
+      (res) => {
+        const status = res.statusCode || 0;
+        if (status === 301 || status === 302 || status === 303 || status === 307 || status === 308) {
+          const location = res.headers.location;
+          res.resume();
+          if (!location || typeof location !== "string") {
+            finish(new Error(FETCH_IMAGE_GENERIC_ERROR));
+            return;
+          }
+          finish(null, { redirectLocation: location });
+          return;
+        }
+        if (status < 200 || status >= 300) {
+          res.resume();
+          finish(new Error(FETCH_IMAGE_GENERIC_ERROR));
+          return;
+        }
+        const rawContentType = typeof res.headers["content-type"] === "string" ? res.headers["content-type"] : "";
+        if (isDisallowedImageContentType(rawContentType)) {
+          res.destroy();
+          finish(new Error(FETCH_IMAGE_GENERIC_ERROR));
+          return;
+        }
+        const declaredLength = Number(res.headers["content-length"] || "0");
+        if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+          res.destroy();
+          finish(new Error(FETCH_IMAGE_GENERIC_ERROR));
+          return;
+        }
+        const chunks = [];
+        let total = 0;
+        res.on("data", (chunk) => {
+          total += chunk.length;
+          if (total > maxBytes) {
+            res.destroy();
+            req.destroy();
+            finish(new Error(FETCH_IMAGE_GENERIC_ERROR));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on("end", () => {
+          const buf = Buffer.concat(chunks);
+          const out = new Uint8Array(new ArrayBuffer(buf.byteLength));
+          out.set(buf);
+          const mime = rawContentType.split(";")[0].trim() || "image/png";
+          finish(null, { bytes: out, mime });
+        });
+        res.on("error", () => {
+          finish(new Error(FETCH_IMAGE_GENERIC_ERROR));
+        });
+      }
+    );
+    timer = setTimeout(() => {
+      req.destroy();
+      finish(new Error(FETCH_IMAGE_GENERIC_ERROR));
+    }, Math.max(100, timeoutMs));
+    timer.unref?.();
+    req.on("error", () => {
+      finish(new Error(FETCH_IMAGE_GENERIC_ERROR));
+    });
+    req.end();
+  });
+}
+async function safeFetchPublicImage(rawUrl, opts = {}) {
+  const timeoutMs = opts.timeoutMs ?? 3e4;
+  const maxBytes = opts.maxBytes ?? 20 * 1024 * 1024;
+  const maxRedirects = opts.maxRedirects ?? 3;
+  const lookupFn = opts.lookupFn ?? defaultLookupAll;
+  const deadline = Date.now() + timeoutMs;
+  let currentUrl = rawUrl;
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      throw new Error(FETCH_IMAGE_GENERIC_ERROR);
+    }
+    let resolved;
+    if (opts.allowPrivateTargetForUnitTest && hop === 0) {
+      const parsed = new URL(currentUrl.trim());
+      const host = normalizeHostname(parsed.hostname);
+      const fam = net.isIP(host);
+      resolved = {
+        url: parsed,
+        host,
+        address: fam ? host : "127.0.0.1",
+        family: fam === 6 ? 6 : 4
+      };
+    } else {
+      resolved = await resolveAndValidatePublicHost(currentUrl, lookupFn);
+    }
+    const result = await requestSingleHop(resolved, remainingMs, maxBytes);
+    if (result.redirectLocation !== void 0) {
+      if (hop >= maxRedirects) {
+        throw new Error(FETCH_IMAGE_GENERIC_ERROR);
+      }
+      try {
+        currentUrl = new URL(result.redirectLocation, currentUrl).toString();
+      } catch {
+        throw new Error(FETCH_IMAGE_GENERIC_ERROR);
+      }
+      continue;
+    }
+    if (!result.bytes) {
+      throw new Error(FETCH_IMAGE_GENERIC_ERROR);
+    }
+    return { bytes: result.bytes, mime: result.mime || "image/png" };
+  }
+  throw new Error(FETCH_IMAGE_GENERIC_ERROR);
+}
+
+// src/client.ts
 var DEFAULT_BASE_URL = "https://lxmone.xyz/v1";
 var CATALOG_CACHE_TTL_MS = 6e4;
+var REMOTE_API_KEY_CACHE_TTL_MS = 6e4;
+var REMOTE_API_KEY_CACHE_MAX_ENTRIES = 500;
+var remoteApiKeyValidCache = /* @__PURE__ */ new Map();
+async function verifyRemoteApiKey(baseUrl, apiKey) {
+  const trimmed = (apiKey || "").trim();
+  if (!trimmed) {
+    throw new Error("Request failed (HTTP 401): API key is required");
+  }
+  const cacheKey = createHash("sha256").update(`${baseUrl}\0${trimmed}`).digest("hex");
+  const now = Date.now();
+  const cachedUntil = remoteApiKeyValidCache.get(cacheKey);
+  if (cachedUntil && cachedUntil > now) {
+    return;
+  }
+  const resp = await fetch(`${baseUrl}/models`, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${trimmed}` },
+    signal: AbortSignal.timeout(1e4)
+  });
+  if (!resp.ok) {
+    const errText = (await resp.text()).slice(0, 300);
+    throw new Error(`Image request failed (HTTP ${resp.status}): ${errText}`);
+  }
+  if (remoteApiKeyValidCache.size >= REMOTE_API_KEY_CACHE_MAX_ENTRIES) {
+    const oldestKey = remoteApiKeyValidCache.keys().next().value;
+    if (oldestKey) remoteApiKeyValidCache.delete(oldestKey);
+  }
+  remoteApiKeyValidCache.set(cacheKey, now + REMOTE_API_KEY_CACHE_TTL_MS);
+}
 var NATIVE_ASSETS_MODELS = /* @__PURE__ */ new Set([
   "seedance2.5-480",
   "seedance2.5-480s",
@@ -581,22 +919,6 @@ function isRemoteUrl(input) {
 function isDataUrl(input) {
   return /^data:/i.test(input.trim());
 }
-function assertSafePublicUrl(rawUrl) {
-  let parsed;
-  try {
-    parsed = new URL(rawUrl.trim());
-  } catch {
-    throw new Error(`Invalid URL: ${rawUrl}`);
-  }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw new Error(`Unsupported URL scheme '${parsed.protocol}'. Use a public https:// URL.`);
-  }
-  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (host === "localhost" || host === "0.0.0.0" || host === "::1" || host.endsWith(".local") || host.endsWith(".internal") || host.startsWith("127.") || host.startsWith("10.") || host.startsWith("169.254.") || host.startsWith("192.168.") || /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) || /^f[cd][0-9a-f]{2}:/i.test(host) || /^fe80:/i.test(host)) {
-    throw new Error("Private or loopback URLs are not permitted on the remote MCP server. Pass a public HTTPS URL.");
-  }
-  return parsed.toString();
-}
 async function resolveImageInput(input, allowLocalFiles = true) {
   const trimmed = input.trim();
   if (isRemoteUrl(trimmed)) {
@@ -865,7 +1187,22 @@ async function downloadVideoToFile(taskId, outputPath, directUrl, baseUrl, apiKe
 async function submitVideoTask(opts) {
   const base = normalizeBaseUrl(opts.baseUrl);
   const key = resolveApiKey(opts.apiKey);
+  const allowLocalFiles = opts.allowLocalFiles !== false;
   const { endpoint, payload } = await buildVideoRequest(opts);
+  if (!allowLocalFiles) {
+    const remoteUrls = [
+      ...opts.referenceImages || [],
+      ...opts.referenceVideos || [],
+      ...opts.referenceAudios || [],
+      opts.lastFrameImage || ""
+    ].map((u) => u.trim()).filter((u) => u && isRemoteUrl(u));
+    if (remoteUrls.length > 0) {
+      await verifyRemoteApiKey(base, key);
+      for (const u of remoteUrls) {
+        await assertSafePublicUrlAsync(u);
+      }
+    }
+  }
   const resp = await fetch(`${base}${endpoint}`, {
     method: "POST",
     headers: {
@@ -947,7 +1284,16 @@ async function generateOrEditImage(opts) {
   const sources = (opts.sourceImages || []).filter(Boolean).slice(0, 3);
   if (!allowLocalFiles) {
     for (const src of sources) {
-      assertSafePublicUrl(src);
+      if (isRemoteUrl(src)) {
+        assertSafePublicUrl(src);
+      } else {
+        throw new Error(
+          "Local file paths are not supported on the remote MCP server. Pass a public HTTPS image URL instead."
+        );
+      }
+    }
+    if (sources.length > 0) {
+      await verifyRemoteApiKey(base, key);
     }
   }
   const size = opts.size || "1024x1024";
@@ -971,6 +1317,11 @@ async function generateOrEditImage(opts) {
   } else {
     const allRemote = sources.every(isRemoteUrl);
     if (allRemote && opts.model.trim().toLowerCase() !== "gpt-image-2a") {
+      if (!allowLocalFiles) {
+        for (const src of sources) {
+          await assertSafePublicUrlAsync(src);
+        }
+      }
       resp = await fetch(`${base}/images/edits`, {
         method: "POST",
         headers: {
@@ -998,11 +1349,17 @@ async function generateOrEditImage(opts) {
         let bytes;
         let mime = "image/png";
         if (isRemoteUrl(src)) {
-          const safeSrc = allowLocalFiles ? src : assertSafePublicUrl(src);
-          const dl = await fetch(safeSrc, { signal: AbortSignal.timeout(3e4) });
-          if (!dl.ok) throw new Error(`Failed to fetch source image URL: ${safeSrc}`);
-          bytes = new Uint8Array(await dl.arrayBuffer());
-          mime = dl.headers.get("content-type") || "image/png";
+          if (!allowLocalFiles) {
+            const safeSrc = assertSafePublicUrl(src);
+            const downloaded = await safeFetchPublicImage(safeSrc);
+            bytes = downloaded.bytes;
+            mime = downloaded.mime;
+          } else {
+            const dl = await fetch(src, { signal: AbortSignal.timeout(3e4) });
+            if (!dl.ok) throw new Error(`Failed to fetch source image URL: ${src}`);
+            bytes = new Uint8Array(await dl.arrayBuffer());
+            mime = dl.headers.get("content-type") || "image/png";
+          }
         } else {
           if (!allowLocalFiles) {
             throw new Error(
@@ -1223,6 +1580,24 @@ async function submitAudioTask(opts) {
   }
   const base = normalizeBaseUrl(opts.baseUrl);
   const key = resolveApiKey(opts.apiKey);
+  const allowLocalFiles = opts.allowLocalFiles !== false;
+  if (!allowLocalFiles) {
+    const remoteUrls = [
+      ...opts.referenceImages || [],
+      ...opts.referenceVideos || [],
+      ...opts.referenceAudios || [],
+      opts.callbackUrl || ""
+    ].map((u) => u.trim()).filter(Boolean);
+    for (const u of remoteUrls) {
+      assertSafePublicUrl(u);
+    }
+    if (remoteUrls.length > 0) {
+      await verifyRemoteApiKey(base, key);
+      for (const u of remoteUrls) {
+        await assertSafePublicUrlAsync(u);
+      }
+    }
+  }
   const resp = await fetch(`${base}${req.path}`, {
     method: "POST",
     headers: {
@@ -1320,6 +1695,11 @@ async function generateMusic(opts) {
 }
 
 export {
+  UnsafePublicUrlError,
+  isBlockedIp,
+  assertSafePublicUrl,
+  assertSafePublicUrlAsync,
+  safeFetchPublicImage,
   DEFAULT_BASE_URL,
   pricingUrlFromBase,
   fetchModelPricing,
@@ -1328,7 +1708,6 @@ export {
   resolveApiKey,
   fetchModelCatalog,
   findCatalogEntry,
-  assertSafePublicUrl,
   buildVideoRequest,
   extractTaskId,
   extractVideoUrl,

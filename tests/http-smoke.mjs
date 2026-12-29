@@ -180,6 +180,47 @@ async function runHttpSmokeTests() {
     assert.match(localPathJson.result.content[0].text, /Local file paths are not supported/i);
     console.log("[PASS] remote local-file path blocked cleanly");
 
+    // 9b. Remote SSRF bypass vectors on generate_image(gpt-image-2a) -> uniformly blocked
+    for (const ssrfUrl of [
+      "http://127.0.0.1:8092/health",
+      "http://localhost.:8092/health",
+      "http://[::ffff:7f00:1]:8092/health",
+      "http://[::]:8092/health",
+      "http://[64:ff9b::7f00:1]:8092/health",
+      "http://x@127.0.0.1:8092/health",
+    ]) {
+      const ssrfResp = await fetch(`${baseUrl}/mcp`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer sk-dummy-ssrf-test-only",
+          "X-Real-IP": "198.51.100.77",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 8,
+          method: "tools/call",
+          params: {
+            name: "generate_image",
+            arguments: {
+              model: "gpt-image-2a",
+              prompt: "test",
+              source_images: [ssrfUrl],
+            },
+          },
+        }),
+      });
+      assert.equal(ssrfResp.status, 200);
+      const ssrfJson = await ssrfResp.json();
+      assert.equal(ssrfJson.result.isError, true);
+      assert.match(
+        ssrfJson.result.content[0].text,
+        /(Private or loopback URLs are not permitted|Credentials in URLs are not permitted)/i,
+        `Unexpected message for ${ssrfUrl}: ${ssrfJson.result.content[0].text}`
+      );
+    }
+    console.log("[PASS] remote SSRF vectors (localhost., [::ffff:7f00:1], [::], NAT64, creds) blocked cleanly");
+
     // 10. Rate limit check (limit=12; send extra requests from distinct IP to trigger 429 cleanly)
     let hit429 = false;
     for (let i = 0; i < 15; i++) {
