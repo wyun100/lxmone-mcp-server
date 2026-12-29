@@ -8,7 +8,7 @@
     "url": "https://github.com/wyun100/lxmone-mcp-server",
     "source": "github"
   },
-  "version": "0.3.2",
+  "version": "0.3.3",
   "icons": [
     {
       "src": "https://raw.githubusercontent.com/wyun100/lxmone-mcp-server/main/assets/icon-400.png",
@@ -23,7 +23,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "lxmone-mcp-server",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

@@ -13,7 +13,7 @@ import {
   queryVideoTask,
   submitAudioTask,
   submitVideoTask
-} from "./chunk-A56LM5RS.js";
+} from "./chunk-6YKNB7LD.js";
 
 // src/server.ts
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -49,7 +49,7 @@ function createLxmoneServer(options) {
   };
   const server = new McpServer({
     name: "lxmone-mcp-server",
-    version: "0.3.0"
+    version: "0.3.1"
   });
   server.registerTool(
     "list_multimodal_models",

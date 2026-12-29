@@ -12,7 +12,7 @@
 
 ## Features / 核心特性
 
-- **9 Ready-to-Use MCP Tools (`stdio`, `v0.3.0`) with MCP Tool Annotations**:
+- **9 Ready-to-Use MCP Tools (`stdio`, `v0.3.1`) with MCP Tool Annotations**:
   - `list_multimodal_models` *(no API key required)* — Live catalog sync from `https://lxmone.xyz/api/v1/docs/model-catalog` (99+ online models, filterable by `video` / `image` / `audio` / `language` / family).
   - `get_model_pricing` *(no API key required)* — Live pay-as-you-go USD pricing lookup (per-second, flat per-clip, per-image, per-1M tokens) from `https://lxmone.xyz/model-plaza`.
   - `recommend_video_workflow` *(no API key required)* — Recommends the best live model & parameters for short-drama consistency, 30s–60s long single takes, dialogue/SFX, action motion, or fast previews.

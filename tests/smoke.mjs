@@ -61,10 +61,10 @@ function runSmokeTest() {
         const initRes = await sendRequest(1, "initialize", {
           protocolVersion: "2024-11-05",
           capabilities: {},
-          clientInfo: { name: "smoke-test", version: "0.3.0" },
+          clientInfo: { name: "smoke-test", version: "0.3.1" },
         });
         assert.equal(initRes.result?.serverInfo?.name, "lxmone-mcp-server");
-        assert.equal(initRes.result?.serverInfo?.version, "0.3.0");
+        assert.equal(initRes.result?.serverInfo?.version, "0.3.1");
         console.log("[PASS] initialize ->", initRes.result.serverInfo);
 
         sendNotification("notifications/initialized");

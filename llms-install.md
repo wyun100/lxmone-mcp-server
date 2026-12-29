@@ -1,6 +1,6 @@
 # Automated Installation Guide for AI Assistants (Cline / Claude Code / Cursor)
 
-This file provides step-by-step instructions for an AI coding assistant to configure **`lxmone-mcp-server`** (`v0.3.0`, unified AI video, image, and audio/music MCP server via `https://lxmone.xyz/`).
+This file provides step-by-step instructions for an AI coding assistant to configure **`lxmone-mcp-server`** (`v0.3.1`, unified AI video, image, and audio/music MCP server via `https://lxmone.xyz/`).
 
 ## 1. Prerequisites
 - Node.js 18+ (`npx` available in PATH)

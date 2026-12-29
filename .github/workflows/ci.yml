@@ -54,7 +54,7 @@ jobs:
           init_r = json.loads(lines[0])
           tools_r = json.loads(lines[1])
           names = sorted(t["name"] for t in tools_r["result"]["tools"])
-          assert init_r["result"]["serverInfo"]["version"] == "0.3.0", init_r
+          assert init_r["result"]["serverInfo"]["version"] == "0.3.1", init_r
           assert len(names) == 9, names
           print("DOCKER_INTROSPECTION_OK:", names)
           PY

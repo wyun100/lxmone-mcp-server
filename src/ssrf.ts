@@ -283,7 +283,7 @@ function requestSingleHop(
         method: "GET",
         headers: {
           Host: resolved.url.host,
-          "User-Agent": "lxmone-mcp-server/0.3.0",
+          "User-Agent": "lxmone-mcp-server/0.3.1",
           Accept: "image/*,*/*;q=0.8",
         },
         servername: isHttps && !isLiteralIp ? resolved.host : undefined,
@@ -371,7 +371,7 @@ export async function safeFetchPublicImage(
   opts: SafeFetchPublicImageOptions = {}
 ): Promise<{ bytes: Uint8Array<ArrayBuffer>; mime: string }> {
   const timeoutMs = opts.timeoutMs ?? 30_000;
-  const maxBytes = opts.maxBytes ?? 20 * 1024 * 1024;
+  const maxBytes = opts.maxBytes ?? 30 * 1024 * 1024;
   const maxRedirects = opts.maxRedirects ?? 3;
   const lookupFn = opts.lookupFn ?? defaultLookupAll;
   const deadline = Date.now() + timeoutMs;

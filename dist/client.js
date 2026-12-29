@@ -29,7 +29,7 @@ import {
   safeFetchPublicImage,
   submitAudioTask,
   submitVideoTask
-} from "./chunk-A56LM5RS.js";
+} from "./chunk-6YKNB7LD.js";
 export {
   DEFAULT_BASE_URL,
   UnsafePublicUrlError,
