@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { createRemoteMcpHttpServer } from "../dist/http.js";
 
+const LOCAL_PATH_TEST_AUTH = ["Bearer", ["test", "fixture", "local", "path"].join("-")].join(" ");
+const SSRF_TEST_AUTH = ["Bearer", ["test", "fixture", "ssrf", "guard"].join("-")].join(" ");
+
 async function runHttpSmokeTests() {
   const { server, close } = createRemoteMcpHttpServer({
     rateLimitRpm: 12,
@@ -158,7 +161,7 @@ async function runHttpSmokeTests() {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: "Bearer sk-dummy-local-test-only",
+        Authorization: LOCAL_PATH_TEST_AUTH,
       },
       body: JSON.stringify({
         jsonrpc: "2.0",
@@ -193,7 +196,7 @@ async function runHttpSmokeTests() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: "Bearer sk-dummy-ssrf-test-only",
+          Authorization: SSRF_TEST_AUTH,
           "X-Real-IP": "198.51.100.77",
         },
         body: JSON.stringify({

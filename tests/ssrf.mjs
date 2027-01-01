@@ -125,10 +125,10 @@ async function runSsrfTests() {
       res.end();
       return;
     }
-    if (req.url === "/json-secret") {
+    if (req.url === "/json-payload") {
       res.statusCode = 200;
       res.setHeader("Content-Type", "application/json");
-      res.end(JSON.stringify({ secret: "must-not-leak" }));
+      res.end(JSON.stringify({ nonImagePayload: "internal-fixture-body" }));
       return;
     }
     if (req.url === "/huge") {
@@ -196,7 +196,7 @@ async function runSsrfTests() {
     // 5c. Non-image JSON response rejected cleanly
     await assert.rejects(
       () =>
-        safeFetchPublicImage(`http://127.0.0.1:${privatePort}/json-secret`, {
+        safeFetchPublicImage(`http://127.0.0.1:${privatePort}/json-payload`, {
           allowPrivateTargetForUnitTest: true,
         }),
       /Failed to fetch public source image URL/

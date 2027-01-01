@@ -52,7 +52,7 @@ Connect directly to our stateless hosted endpoint **`https://lxmone.xyz/mcp`** f
     "lxmone": {
       "url": "https://lxmone.xyz/mcp",
       "headers": {
-        "Authorization": "Bearer sk-your-key-from-lxmone-xyz"
+        "Authorization": "Bearer <your-lxmone-api-key>"
       }
     }
   }
@@ -61,7 +61,7 @@ Connect directly to our stateless hosted endpoint **`https://lxmone.xyz/mcp`** f
 
 **Claude Code (CLI — Streamable HTTP):**
 ```bash
-claude mcp add --transport http lxmone https://lxmone.xyz/mcp --header "Authorization: Bearer sk-your-key-from-lxmone-xyz"
+claude mcp add --transport http lxmone https://lxmone.xyz/mcp --header "Authorization: Bearer ${LXMONE_API_KEY}"
 ```
 
 ### 2. Local `stdio` — Get an API Key
@@ -78,7 +78,7 @@ Add this snippet to your MCP configuration (`claude_desktop_config.json`, `.curs
       "command": "npx",
       "args": ["-y", "lxmone-mcp-server"],
       "env": {
-        "LXMONE_API_KEY": "sk-your-key-from-lxmone-xyz"
+        "LXMONE_API_KEY": "<your-lxmone-api-key>"
       }
     }
   }
@@ -91,7 +91,7 @@ Add this snippet to your MCP configuration (`claude_desktop_config.json`, `.curs
 
 ### 4. Local `stdio` — Claude Code (CLI)
 ```bash
-claude mcp add lxmone -e LXMONE_API_KEY=sk-your-key-from-lxmone-xyz -- npx -y lxmone-mcp-server
+claude mcp add lxmone -e LXMONE_API_KEY=$LXMONE_API_KEY -- npx -y lxmone-mcp-server
 ```
 
 ### 5. Install as an Agent Skill (Claude Code / Codex / OpenCode / Antigravity)
@@ -102,7 +102,7 @@ npx skills add wyun100/lxmone-mcp-server
 ### 6. Run with Docker
 ```bash
 docker build -t lxmone-mcp-server .
-docker run -i --rm -e LXMONE_API_KEY=sk-your-key lxmone-mcp-server
+docker run -i --rm -e LXMONE_API_KEY lxmone-mcp-server
 ```
 
 ---
